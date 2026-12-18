@@ -111,7 +111,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <p class="hint" data-mode="blocks" hidden>Drag to orbit, scroll or pinch to zoom. The 3D view shows the blocks in print order (relief tinted with its ink) and the registration jig; the inset shows the simulated print. The sample picture is a three-colour poster; replace it with your own image or photo. Before printing, read <a href="#guide">the block printing guide</a>.</p>
 </section>
 <aside id="lampAside">
-<fieldset>
+<fieldset id="presetsFs">
 <legend>Presets</legend>
 <div class="row"><label for="preset">Preset</label><select id="preset"></select></div>
 <div class="pgrid"><button type="button" class="btn ghost" id="pLoad">Load</button><button type="button" class="btn ghost" id="pDel">Delete</button></div>
@@ -555,6 +555,8 @@ const CS = {
 "Built-in": "Vestavěné",
 "Saved in this browser": "Uložené v tomto prohlížeči",
 "Moon bowl (default)": "Měsíční miska (výchozí)",
+"Print blocks: automatic colours": "Štočky: barvy automaticky",
+"Print blocks: 2 colours by hand": "Štočky: 2 barvy ručně",
 "Portrait cylinder": "Portrét na válci",
 "Portrait cup": "Portrét na kelímku",
 "Vase, picture on the belly": "Váza, obrázek na břiše",
@@ -1144,7 +1146,9 @@ const BUILTIN={
   'Portrait cup':{form:'cone',open:100,base:70,height:120,width:90,vpos:0.05,feather:0.1,contrast:1.4},
   'Vase, picture on the belly':{form:'vase',vpos:-0.3,width:70,feather:0.12},
   'Picture frame':{form:'flat',fw:120,border:6,shape:'rect',feather:0.02,contrast:1.3},
-  'Linear tone, hard look':{tone:'linear',contrast:1.1}
+  'Linear tone, hard look':{tone:'linear',contrast:1.1},
+  'Print blocks: automatic colours':{mode:'blocks'},
+  'Print blocks: 2 colours by hand':{mode:'blocks',bAuto:false,bN:2}
 };
 const PKEY='lithophane-presets-v1';
 const loadStore=()=>{ try{ return JSON.parse(localStorage.getItem(PKEY)||'{}'); }catch{ return {}; } };
@@ -1156,13 +1160,21 @@ function fillPresets(sel){
   if (sel) $('preset').value=sel;
   $('pDel').disabled=!$('preset').value.startsWith('s:');
 }
-function applySettings(vals){
+// vals: control values; extra: {mode, palette} of the preset (mode defaults to the lamp)
+function applySettings(vals,extra={}){
   for (const id of SETTINGS){
     if (!(id in vals)) continue;
     const e=$(id), v=vals[id];
     if (e.type==='checkbox') e.checked=!!v; else e.value=v;
   }
-  applyForm(); view?.look(); lastForm=''; schedule();
+  applyForm(); view?.look(); lastForm='';
+  // print blocks: restore the colours and their order if the preset has them, else find them anew
+  bSyncAuto(); bShowVals(); bImgDirty=true;
+  const pal=Array.isArray(extra.palette)?extra.palette.filter(p=>Array.isArray(p?.c)&&p.c.length===3):[];
+  if (pal.length){ bPal=pal.map(p=>({c:p.c.map(v=>Math.max(0,Math.min(255,+v||0))),paper:!!p.paper,share:0})); bPalDirty=false; }
+  else bPalDirty=true;
+  bSel=-1;
+  setAppMode(extra.mode==='blocks'?'blocks':'lamp');
 }
 function loadPhoto(url){
   return new Promise(res=>{ const img=new Image(); img.onload=()=>{
@@ -1172,15 +1184,16 @@ function loadPhoto(url){
 }
 async function applyPreset(pr){
   if (pr.photo) await loadPhoto(pr.photo);
-  applySettings({...DEFAULTS,...pr.settings});
+  applySettings({...DEFAULTS,...pr.settings},{mode:pr.mode,palette:pr.blocks?.palette});
 }
-const makePreset=withPhoto=>({app:'lithophane-lamp',version:1,settings:snapshot(),
+const makePreset=withPhoto=>({app:'lithophane-lamp',version:1,mode:appMode,settings:snapshot(),
+  blocks: bPal.length ? {palette:bPal.map(p=>({c:p.c.map(Math.round),paper:p.paper}))} : undefined,
   photo: withPhoto&&userPhoto ? srcCanvas.toDataURL('image/jpeg',0.88) : undefined});
 const pmsg=t=>{ $('pmsg').textContent=t; };
 $('preset').addEventListener('change',()=>{ $('pDel').disabled=!$('preset').value.startsWith('s:'); });
 $('pLoad').addEventListener('click',async()=>{
   const v=$('preset').value, name=v.slice(2);
-  if (v.startsWith('b:')){ applySettings({...DEFAULTS,...BUILTIN[name]}); pmsg(tr('Loaded “{0}”. Your photo stays.',tr(name))); }
+  if (v.startsWith('b:')){ const {mode,...b}=BUILTIN[name]; applySettings({...DEFAULTS,...b},{mode}); pmsg(tr('Loaded “{0}”. Your photo stays.',tr(name))); }
   else { const pr=loadStore()[name]; if (!pr) return pmsg(tr('That preset is gone.')); await applyPreset(pr); pmsg(tr(pr.photo?'Loaded “{0}” with its photo.':'Loaded “{0}”.',name)); }
 });
 $('pDel').addEventListener('click',()=>{
@@ -1244,6 +1257,9 @@ for (const [g, list] of Object.entries(BGROUPS)) {
   $(g).innerHTML = list.map(([id,l,mi,ma,st,v]) =>
     `<div class="row"><label for="${id}">${l}</label><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"><output id="${id}o"></output></div>`).join('');
 }
+// block controls join the presets
+const BSET=[...Object.values(BGROUPS).flat().map(r=>r[0]),'bPaper','bAuto','bSquare','bMirror','bNotch','bLabel'];
+SETTINGS.push(...BSET); Object.assign(DEFAULTS,Object.fromEntries(BSET.map(id=>[id,getVal(id)])));
 const bShowVals=()=>{ for (const l of Object.values(BGROUPS)) for (const [id] of l) $(id+'o').textContent=$(id).value; };
 
 let bImg=null, bw=0, bh=0;      // smoothed RGB of the working image
@@ -1512,7 +1528,7 @@ function bUpdate(){
 }
 document.getElementById('bAside').addEventListener('input',e=>{
   const id=e.target.id;
-  if (!id || e.target.closest('#bCols')) return;
+  if (!id || e.target.closest('#bCols') || e.target.closest('#presetsFs')) return;
   if (id==='bN'||id==='bPaper'||id==='bAuto'||id==='bTol') bPalDirty=true;
   if (id==='bN') $('bAuto').checked=false;
   bSyncAuto();
@@ -1527,6 +1543,7 @@ function setAppMode(m){
   for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',b.dataset.m===appMode);
   for (const d of document.querySelectorAll('[data-mode]')) d.hidden=d.dataset.mode!==appMode;
   $('lampAside').hidden=appMode!=='lamp'; $('bAside').hidden=appMode!=='blocks';
+  const ps=$('presetsFs'), host=$(appMode==='lamp'?'lampAside':'bAside'); if (ps.parentNode!==host) host.prepend(ps);
   $('lit').hidden=appMode!=='lamp'; $('sim').hidden=appMode!=='blocks'; document.querySelector('.seg').hidden=appMode!=='lamp';
   view?.setMode(appMode);
   if (appMode==='blocks') bSchedule(); else { lastForm=''; schedule(); }

@@ -10,7 +10,7 @@ Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tap
 - Printable calibration strip (0.6–4.0 mm steps) to find your filament's thinnest and thickest values
 - WebGL preview in daylight or "lamp on"
 - Two-part print: a body with a window (any coloured PLA) plus a white lithophane insert that is glued on from outside, exported as two STLs
-- Presets: built-in starting points, save/load in the browser, export/import as a .json file (optionally with the photo)
+- Presets: built-in starting points, save/load in the browser, export/import as a .json file (optionally with the photo); they keep the mode and all lamp and print-block settings, including the block colours and print order
 - English and Czech interface (EN/CS switch; Czech is picked automatically for Czech browsers)
 - Built-in printing guide (filament, slicer, shape, photo, light)
 - Download a watertight binary STL (mm, Z up)
