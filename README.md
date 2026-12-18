@@ -6,9 +6,12 @@ Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tap
 - Place the picture (width, height, oval or rectangular fade)
 - Pick a shape and set its size: bowl, cylinder, tapered cup, vase (base, belly, neck, lip) or flat frame
 - Set wall thicknesses, relief side, floor and cable hole
+- Light-correct tone mapping with a material setting (k), so midtones survive
+- Printable calibration strip (0.6–4.0 mm steps) to find your filament's thinnest and thickest values
 - WebGL preview in daylight or "lamp on"
+- Built-in printing guide (filament, slicer, shape, photo, light)
 - Download a watertight binary STL (mm, Z up)
 
-Print in white PLA at 100% infill with a fine layer height (about 0.12 mm).
+Print in plain white PLA, walls filled with perimeters, about 0.12 mm layers. See the printing guide in the app.
 
 Open `index.html` locally or via GitHub Pages.

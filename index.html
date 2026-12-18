@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane bowl generator</title>
-<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +49,19 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 #warn{color:var(--acc);font-size:14px;font-weight:600;margin:6px 0 0}
 #stats{font-size:13px;color:var(--mute);margin:8px 0 0}
 #drop.over{border-color:var(--acc)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.note a,.hint a,#guide a{color:var(--acc)}
+#guide{padding:8px clamp(16px,3vw,32px) 48px;max-width:1500px}
+#guide h2{font-size:clamp(26px,3vw,36px);line-height:1.1;margin:24px 0 4px}
+#guide>p{color:var(--mute);max-width:70ch;margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.cards section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.cards h3{font-size:18px;margin:0 0 6px}
+.cards ul,.cards ol{margin:0;padding-left:1.2em}
+.cards li{margin:4px 0}
+.wedge{display:flex;height:34px;border-radius:6px;overflow:hidden;margin:10px 0 4px}
+.wedge span{flex:1}
+.wl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 .hint{font-size:13px;color:var(--mute);margin:10px 0 0;max-width:70ch}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -71,7 +84,7 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 </div>
 <canvas id="lit" width="190" height="190" aria-label="Flat preview of the photo as it glows"></canvas>
 </div>
-<p class="hint">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base.</p>
+<p class="hint">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base. Before printing, read <a href="#guide">the printing guide</a>.</p>
 </section>
 <aside>
 <fieldset>
@@ -92,7 +105,10 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 <div id="gPlace"></div></fieldset>
 <fieldset><legend>Wall thickness</legend>
 <div class="row"><label for="side">Relief on</label><select id="side"><option value="out">Outside / front (embossed)</option><option value="in">Inside / back (smooth face)</option></select></div>
-<div id="gThick"></div></fieldset>
+<div class="row"><label for="tone">Tone mapping</label><select id="tone"><option value="light">Light-correct (recommended)</option><option value="linear">Linear</option></select></div>
+<div id="gThick"></div>
+<button class="btn ghost" id="strip" type="button">Download calibration strip</button>
+<p class="note">Print it once per filament to find your thinnest and thickest values. See <a href="#guide">the printing guide</a>.</p></fieldset>
 <fieldset><legend>Export</legend><div id="gMesh"></div>
 <button class="btn primary" id="dl">Download STL</button>
 <p id="warn" role="status"></p>
@@ -100,6 +116,58 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 </fieldset>
 </aside>
 </main>
+<article id="guide">
+<h2>Printing guide</h2>
+<p>The picture is the wall itself: thin where the photo is light, thick where it is dark, with nothing behind it. How well it shows depends on the filament, the slicer and the light. These numbers are for white PLA; calibrate once for any other filament.</p>
+<div class="cards">
+<section><h3>Filament</h3><ul>
+<li><b>Use plain white PLA</b> (standard or matte). It scatters light evenly, which turns thickness into a clean grey scale. White PETG works too.</li>
+<li><b>Avoid silk, metallic and glitter PLA.</b> The additives make the picture grainy, tinted and shiny.</li>
+<li><b>Natural or translucent PLA</b> lets too much light through: use a thicker range, around 1.2–5 mm, and calibrate.</li>
+<li><b>Pale colours</b> give a tinted picture but darken faster; calibrate first.</li>
+</ul></section>
+<section><h3>Calibrate with the test strip</h3><ol>
+<li>Download the calibration strip (Wall thickness panel) and print it with the same filament and slicer settings as the lamp, standing on its long edge with a brim.</li>
+<li>Hold it in front of the light you will use, at the lamp's distance. Steps run 0.6 to 4.0 mm, thin end on the left, 0.2 mm apart. The glowing dots under the steps mark 1, 2, 3 and 4 mm.</li>
+<li><b>Thickest:</b> the first step that looks practically black. Steps past it add nothing.</li>
+<li><b>Thinnest:</b> keep 0.6–0.8 mm. Thinner barely gets brighter and becomes fragile.</li>
+<li><b>Material k:</b> change it until this simulated strip looks like your real one.</li>
+</ol>
+<div class="wedge" id="wedge" aria-label="Simulated calibration strip"></div>
+<div class="wl"><span>0.6 mm, thin end</span><span>4.0 mm</span></div>
+</section>
+<section><h3>Tone mapping</h3><ul>
+<li><b>Light-correct</b> (default): light fades exponentially through the wall, so a straight mapping from photo to thickness squashes the midtones into dark grey. This mode compensates, so skin tones and soft shadows keep their gradation.</li>
+<li><b>Linear</b>: harder look; can suit line art or text.</li>
+<li><b>Material k</b> is how quickly your filament darkens, per mm (white PLA about 1–1.5). If the print's midtones come out darker than the preview, raise k; if washed out, lower it.</li>
+</ul></section>
+<section><h3>Slicer</h3><ul>
+<li><b>Fill the wall completely with perimeters:</b> 10 or more walls and no infill inside the picture. Use the Arachne (variable width) wall generator, the default in PrusaSlicer 2.6+, OrcaSlicer and Cura 5.</li>
+<li><b>Layer height 0.1–0.12 mm,</b> outer walls about 30 mm/s, moderate cooling.</li>
+<li><b>Seam at the rear.</b> The picture faces the front of the bed (−Y), so a rear seam keeps it off the face.</li>
+<li><b>No ironing, no fuzzy skin.</b> A 0.4 mm nozzle is fine; 0.25 mm gives finer detail.</li>
+<li><b>Frames and the test strip</b> print standing up, with a 5 mm brim.</li>
+</ul></section>
+<section><h3>Shape and placement</h3><ul>
+<li><b>Cylinders and gentle cups print the sharpest picture.</b> Their wall is vertical, so thickness comes from precise sideways movement, not from layer steps.</li>
+<li><b>On the bowl,</b> keep the picture near the widest part (Height near 0). Near the rim and base the wall leans and the picture shows layer steps.</li>
+<li><b>On a vase,</b> put the picture on the belly, where the curve is gentle.</li>
+<li><b>Keep Plain wall thicker than Thickest</b> (3.6 vs 3.2 mm by default) so the surroundings stay darker than the darkest part of the face and the picture reads as a glowing window.</li>
+</ul></section>
+<section><h3>Photo</h3><ul>
+<li><b>Crop tight on the face</b> with Zoom and Pan; aim for a face 60–80 mm tall on the print.</li>
+<li><b>Soft, even light on the face.</b> Hard shadows turn into black blotches.</li>
+<li><b>Plain background:</b> dark makes the face float out of the dark, light gives a soft vignette.</li>
+<li><b>Contrast 1.2–1.6, Smoothing 1.</b> The glowing inset on the preview is the best guess of the result.</li>
+</ul></section>
+<section><h3>Light</h3><ul>
+<li><b>Use LEDs only.</b> PLA softens at about 55–60 °C; incandescent and halogen bulbs will deform it.</li>
+<li><b>A diffuse warm white source</b> (about 2700 K): small LED bulb, LED filament bulb or a loop of LED strip.</li>
+<li><b>Centre it, 3–5 cm or more from the wall.</b> A bare LED close to the wall makes a hot spot.</li>
+<li><b>The bowl lights most evenly</b> with the light at the sphere's centre. Use the cable hole option to bring the wire in from below.</li>
+</ul></section>
+</div>
+</article>
 
 <script type="module">
 {
@@ -141,7 +209,8 @@ const GROUPS = {
   gThick: [
     ['tmin','Thinnest',0.4,2,0.1,0.8],
     ['tmax','Thickest',1.5,6,0.1,3.2],
-    ['tbase','Plain wall',1,6,0.1,2.4]],
+    ['tbase','Plain wall',1,6,0.1,3.6],
+    ['kmat','Material k',0.5,3,0.05,1.2]],
   gMesh: [['res','Detail (mm)',0.2,1.5,0.05,0.6]]
 };
 $('forms').innerHTML = FORMS.map(([id,l,svg]) => `<button type="button" data-v="${id}" aria-pressed="${id==='sphere'}"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>${l}</button>`).join('');
@@ -244,11 +313,16 @@ function lumAt(u,v,zoom,px,py){
   return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy;
 }
 function thickFn(p){
-  const tmin=Math.min(p.tmin,p.tmax-0.1), tmax=p.tmax, tb=p.tbase;
+  const tmin=Math.min(p.tmin,p.tmax-0.1), tmax=p.tmax, tb=p.tbase, k=p.kmat;
+  // Light through the wall falls as exp(-k*t). Light-correct mapping picks the thickness
+  // whose transmitted light matches the photo's linear brightness, so midtones survive.
+  const floorI=Math.exp(-k*(tmax-tmin));
+  const tone = p.tone==='linear'
+    ? L=>tmin+(1-L)*(tmax-tmin)
+    : L=>tmin-Math.log(floorI+(1-floorI)*Math.pow(Math.max(0,L),2.2))/k;
   return (u,v)=>{
     const m=maskAt(u,v,p.shape,p.feather); if(m<=0) return tb;
-    const L=lumAt(u,v,p.zoom,p.panx,p.pany);
-    return tb+(tmin+(1-L)*(tmax-tmin)-tb)*m;
+    return tb+(tone(lumAt(u,v,p.zoom,p.panx,p.pany))-tb)*m;
   };
 }
 
@@ -378,25 +452,17 @@ function buildRevolved(p){
     label:`Ø ${(2*rmax+2*relief).toFixed(0)} × ${H.toFixed(0)} mm high · opening Ø ${(2*O[0].r).toFixed(0)}`};
 }
 
-/* ---------- flat picture frame ---------- */
-function buildFlat(p){
-  const warn=[], tb=p.tbase, T=thickFn(p), F=Math.max(tb,p.tmax), out=p.side==='out';
-  const fw=p.fw, b=Math.min(p.border,fw/2-10), wi=fw-2*b, hi=wi*lh/lw, Hp=hi+2*b;
-  const nx=Math.max(8,Math.round(fw/p.res)+1), nz=Math.max(8,Math.round(Hp/p.res)+1);
-  const nV=2*nx*nz, pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
-  const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
-  const Tg=new Float32Array(nx*nz);
-  for (let i=0;i<nz;i++) for (let j=0;j<nx;j++){
-    const x=-fw/2+fw*j/(nx-1), z=Hp-Hp*i/(nz-1);
-    Tg[i*nx+j]=T((x+fw/2-b)/wi,(Hp-b-z)/hi);
-  }
+/* ---------- flat plate (frame and calibration strip) ---------- */
+// Front face follows the thickness map, back is flat (or the reverse when out is false).
+function plate(w,h,res,Tf,out,F){
+  const nx=Math.max(8,Math.round(w/res)+1), nz=Math.max(8,Math.round(h/res)+1);
+  const nV=2*nx*nz, pos=new Float32Array(nV*3), th=new Float32Array(nV), Tg=new Float32Array(nx*nz); let vi=0;
+  for (let i=0;i<nz;i++) for (let j=0;j<nx;j++) Tg[i*nx+j]=Tf(-w/2+w*j/(nx-1), h-h*i/(nz-1));
   for (let back=0;back<2;back++) for (let i=0;i<nz;i++) for (let j=0;j<nx;j++){
-    const x=-fw/2+fw*j/(nx-1), z=Hp-Hp*i/(nz-1), t=Tg[i*nx+j];
-    const y = back ? (out?0:-F+t) : (out?-t:-F);
-    put(x,y,z,t);
+    const t=Tg[i*nx+j], y = back ? (out?0:-F+t) : (out?-t:-F);
+    pos[vi*3]=-w/2+w*j/(nx-1); pos[vi*3+1]=y; pos[vi*3+2]=h-h*i/(nz-1); th[vi++]=t;
   }
-  const Fi=(i,j)=>i*nx+j, Bi=(i,j)=>nx*nz+i*nx+j;
-  const loop=[];
+  const Fi=(i,j)=>i*nx+j, Bi=(i,j)=>nx*nz+i*nx+j, loop=[];
   for (let j=0;j<nx-1;j++) loop.push([0,j]);
   for (let i=0;i<nz-1;i++) loop.push([i,nx-1]);
   for (let j=nx-1;j>0;j--) loop.push([nz-1,j]);
@@ -405,23 +471,54 @@ function buildFlat(p){
   const tri=(a,b,c)=>{idx[k++]=a;idx[k++]=b;idx[k++]=c;};
   for (let i=0;i<nz-1;i++) for (let j=0;j<nx-1;j++){
     const a=Fi(i,j),bb=Fi(i+1,j),c=Fi(i,j+1),d=Fi(i+1,j+1); tri(a,bb,c); tri(c,bb,d);
-    const e=Bi(i,j),f=Bi(i+1,j),g=Bi(i,j+1),h=Bi(i+1,j+1); tri(e,g,f); tri(g,h,f);
+    const e=Bi(i,j),f=Bi(i+1,j),g=Bi(i,j+1),hh=Bi(i+1,j+1); tri(e,g,f); tri(g,hh,f);
   }
   for (let n=0;n<loop.length;n++){
     const [i0,j0]=loop[n], [i1,j1]=loop[(n+1)%loop.length];
     const fp=Fi(i0,j0), fq=Fi(i1,j1), bp=Bi(i0,j0), bq=Bi(i1,j1);
     tri(fp,fq,bp); tri(fq,bq,bp);
   }
+  return {pos,th,idx,nTri};
+}
+function buildFlat(p){
+  const warn=[], T=thickFn(p), F=Math.max(p.tbase,p.tmax);
+  const fw=p.fw, b=Math.min(p.border,fw/2-10), wi=fw-2*b, hi=wi*lh/lw, Hp=hi+2*b;
+  const m=plate(fw,Hp,p.res,(x,z)=>T((x+fw/2-b)/wi,(Hp-b-z)/hi),p.side==='out',F);
   if (b<p.border) warn.push('Border limited to the frame width.');
-  return {pos,th,idx,nTri,warn,cy:Hp/2,size:Math.max(fw,Hp),
+  return {...m,warn,cy:Hp/2,size:Math.max(fw,Hp),
     label:`${fw.toFixed(0)} × ${Hp.toFixed(0)} mm, ${F.toFixed(1)} mm thick · print it standing up`};
+}
+// 18 steps from 0.6 to 4.0 mm (0.2 mm apart), thin end on the left, in a 4.6 mm frame.
+// Under the 1, 2, 3 and 4 mm steps the bottom border has 1–4 thin dots that glow as markers.
+const STEPS=18, SW=5, SH=24, SIDE=3, FOOT=7, SF=4.6;
+const stepT=s=>0.6+0.2*s;
+function buildStrip(){
+  const w=STEPS*SW+2*SIDE, h=SH+SIDE+FOOT;
+  return plate(w,h,0.25,(x,z)=>{
+    const X=x+w/2, s=Math.floor((X-SIDE)/SW);
+    if (X<SIDE || X>w-SIDE || z>h-SIDE || s<0 || s>=STEPS) return SF;
+    if (z>=FOOT) return stepT(s);
+    const v=stepT(s), n=Math.round(v);
+    if (Math.abs(v-n)<1e-6 && z>2.5 && z<4){
+      const cx=SIDE+SW*(s+0.5);
+      for (let d=0;d<n;d++) if (Math.abs(X-(cx+(d-(n-1)/2)*1.2))<0.5) return 0.6;
+    }
+    return SF;
+  },true,SF);
 }
 
 /* ---------- flat lit preview ---------- */
+function drawWedge(k){
+  $('wedge').innerHTML=Array.from({length:STEPS},(_,i)=>{
+    const g=Math.min(1,0.04+1.1*Math.exp(-k*(stepT(i)-0.6)));
+    const c=[1,0.72,0.42].map(f=>Math.round(255*Math.pow(g*f,1/2.2))).join(',');
+    return `<span style="background:rgb(${c})" title="${stepT(i).toFixed(1)} mm"></span>`;}).join('');
+}
 function drawLit(p){
+  drawWedge(p.kmat);
   const cv=$('lit'), x=cv.getContext('2d'), W=190, H=Math.round(190*lh/lw);
   cv.width=W; cv.height=H; const im=x.createImageData(W,H);
-  const T=thickFn(p), tmin=Math.min(p.tmin,p.tmax-0.1), k=1.4;
+  const T=thickFn(p), tmin=Math.min(p.tmin,p.tmax-0.1), k=p.kmat;
   for (let y=0;y<H;y++) for (let xx=0;xx<W;xx++){
     const g=Math.min(1,0.04+1.1*Math.exp(-k*Math.max(0,T(xx/(W-1),y/(H-1))-tmin)));
     const o=(y*W+xx)*4; im.data[o]=255*Math.pow(g,1/2.2); im.data[o+1]=255*Math.pow(g*0.72,1/2.2); im.data[o+2]=255*Math.pow(g*0.42,1/2.2); im.data[o+3]=255;
@@ -448,7 +545,7 @@ function stl(m){
 /* ---------- scheduling ---------- */
 function readParams(){
   const p={}; for (const l of Object.values(GROUPS)) for (const [id] of l) p[id]=num(id);
-  p.shape=$('shape').value; p.side=$('side').value; p.form=$('form').value; return p;
+  p.shape=$('shape').value; p.side=$('side').value; p.tone=$('tone').value; p.form=$('form').value; return p;
 }
 let mesh=null, timer=0, view=null, lastForm='';
 function schedule(){ showVals(); clearTimeout(timer); $('status').textContent='Updating…'; timer=setTimeout(update,180); }
@@ -470,9 +567,8 @@ document.querySelector('aside').addEventListener('input', e=>{ if (e.target.id!=
 /* ---------- download ---------- */
 let dlCap=null;
 (async()=>{ try{ if (window.claude?.use) dlCap=await window.claude.use('downloads'); }catch{} })();
-$('dl').addEventListener('click', async ()=>{
-  if (!mesh) return;
-  const blob=new Blob([stl(mesh)],{type:'model/stl'}), name=`lithophane-${$('form').value}.stl`;
+async function saveStl(m,name){
+  const blob=new Blob([stl(m)],{type:'model/stl'});
   if (dlCap){
     try { await dlCap.save({filename:name,data:blob}); $('warn').textContent=''; }
     catch(e) { $('warn').textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
@@ -481,7 +577,9 @@ $('dl').addEventListener('click', async ()=>{
   } else {
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
-});
+}
+$('dl').addEventListener('click', ()=>{ if (mesh) saveStl(mesh,`lithophane-${$('form').value}.stl`); });
+$('strip').addEventListener('click', ()=>saveStl(buildStrip(),'lithophane-calibration-strip.stl'));
 
 /* ---------- 3D view ---------- */
 let lamp=true;
@@ -521,7 +619,7 @@ import('three').then(async THREE=>{
       g.setIndex(new THREE.BufferAttribute(m.idx,1));
       g.computeVertexNormals(); g.computeBoundingSphere();
       obj.geometry=g; geo.dispose(); geo=g;
-      glow.uniforms.tmin.value=Math.min(num('tmin'),num('tmax')-0.1);
+      glow.uniforms.tmin.value=Math.min(num('tmin'),num('tmax')-0.1); glow.uniforms.k.value=num('kmat');
       ctl.target.set(0,m.cy,0);
       if (refit){ const d=m.size*2.4; cam.position.set(d*0.25,m.cy+d*0.25,d); }
     },
