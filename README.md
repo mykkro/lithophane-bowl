@@ -1,4 +1,4 @@
-# Lithophane lamp bowl
+# Lithophane lamp maker
 
 Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tapered cup, vase or flat picture frame) with the picture as a lithophane in its wall: thick where the photo is dark, thin where it is light. Put a light inside and the image appears.
 
