@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane bowl generator</title>
-<meta name="claude:search" content="A generator for a spherical lamp bowl with a photo embossed into one side as a lithophane. Upload a portrait, adjust contrast, placement and wall thickness, and see a 3D WebGL preview in daylight or lit from inside. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -24,13 +24,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:0 c
 .seg button{background:none;border:0;color:#eee;font:600 14px Figtree,sans-serif;padding:0 14px;height:38px;border-radius:8px;cursor:pointer}
 .seg button[aria-pressed=true]{background:#fff;color:#1a1411}
 #status{margin-left:auto;color:#e9dccd;font-size:13px;background:#0009;padding:6px 10px;border-radius:8px}
-#lit{position:absolute;height:auto;right:12px;bottom:12px;width:min(34%,220px);border-radius:10px;border:1px solid #fff3;background:#000}
-#litcap{position:absolute;right:12px;bottom:calc(12px + 4px);transform:translateY(-100%);color:#e9dccd;font-size:13px;padding:0 4px 6px}
+#lit{position:absolute;height:auto;right:12px;bottom:12px;width:min(30%,190px);border-radius:10px;border:1px solid #fff3;background:#000}
+.shapes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:4px 0 8px}
+.shapes button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-height:64px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 12px Figtree,sans-serif;cursor:pointer}
+.shapes button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.shapes svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2}
 aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;align-self:start}
 fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 6px}
 fieldset:first-of-type{border-top:0;padding-top:0}
 legend{font-weight:800;font-size:15px;padding:0}
 .row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;min-height:36px}
+.row[hidden]{display:none}
 .row label{font-size:14px;color:var(--mute)}
 .row output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px}
@@ -41,8 +45,7 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border-radius:10px;border:0;font:700 16px Figtree,sans-serif;cursor:pointer}
 .primary{background:var(--acc);color:#fff}
 .ghost{background:none;border:1.5px dashed var(--line);color:var(--ink)}
-.btn:focus-visible,.seg button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
-.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.btn:focus-visible,.seg button:focus-visible,.shapes button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
 #warn{color:var(--acc);font-size:14px;font-weight:600;margin:6px 0 0}
 #stats{font-size:13px;color:var(--mute);margin:8px 0 0}
 #drop.over{border-color:var(--acc)}
@@ -53,8 +56,8 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 </head>
 <body>
 <header>
-<h1>Lithophane lamp bowl</h1>
-<p>Upload a portrait. It becomes a relief in the wall of a spherical bowl: thick where the photo is dark, thin where it is light. Put a light inside and the face appears.</p>
+<h1>Lithophane lamp maker</h1>
+<p>Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.</p>
 </header>
 <main>
 <section>
@@ -66,12 +69,17 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 </div>
 <span id="status">Loading 3D…</span>
 </div>
-<span id="litcap">Lit photo</span>
-<canvas id="lit" width="220" height="220" aria-label="Flat preview of the photo as it glows"></canvas>
+<canvas id="lit" width="190" height="190" aria-label="Flat preview of the photo as it glows"></canvas>
 </div>
-<p class="hint">Drag to orbit, scroll or pinch to zoom. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up with the flat bottom on the bed.</p>
+<p class="hint">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base.</p>
 </section>
 <aside>
+<fieldset>
+<legend>Shape</legend>
+<div class="shapes" role="group" aria-label="Shape" id="forms"></div>
+<input type="hidden" id="form" value="sphere">
+<div id="gShape"></div>
+</fieldset>
 <fieldset>
 <legend>Photo</legend>
 <label class="btn ghost" id="drop" for="file">Choose or drop a photo</label>
@@ -80,12 +88,11 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 <div id="gPhoto"></div>
 </fieldset>
 <fieldset><legend>Placement</legend>
-<div class="row"><label for="shape">Shape</label><select id="shape"><option value="ellipse">Oval vignette</option><option value="rect">Rectangle</option></select></div>
+<div class="row"><label for="shape">Outline</label><select id="shape"><option value="ellipse">Oval vignette</option><option value="rect">Rectangle</option></select></div>
 <div id="gPlace"></div></fieldset>
 <fieldset><legend>Wall thickness</legend>
-<div class="row"><label for="side">Relief on</label><select id="side"><option value="out">Outside (embossed)</option><option value="in">Inside (smooth outside)</option></select></div>
+<div class="row"><label for="side">Relief on</label><select id="side"><option value="out">Outside / front (embossed)</option><option value="in">Inside / back (smooth face)</option></select></div>
 <div id="gThick"></div></fieldset>
-<fieldset><legend>Bowl</legend><div id="gBowl"></div></fieldset>
 <fieldset><legend>Export</legend><div id="gMesh"></div>
 <button class="btn primary" id="dl">Download STL</button>
 <p id="warn" role="status"></p>
@@ -97,7 +104,28 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 <script type="module">
 {
 const $ = id => document.getElementById(id);
+const REV = 'sphere cyl cone vase';
+const FORMS = [
+  ['sphere','Bowl','<circle cx="16" cy="17" r="11"/><path d="M9 8h14M10 27h12"/>'],
+  ['cyl','Cylinder','<rect x="7" y="5" width="18" height="22" rx="2"/>'],
+  ['cone','Cup','<path d="M5 5h22l-5 22H10z"/>'],
+  ['vase','Vase','<path d="M12 4h8M13 4c0 5-7 7-7 15 0 5 3 8 4 8h12c1 0 4-3 4-8 0-8-7-10-7-15"/>'],
+  ['flat','Frame','<rect x="5" y="6" width="22" height="20"/><rect x="9" y="10" width="14" height="12"/>']];
+// id, label, min, max, step, default, shapes (null = all)
 const GROUPS = {
+  gShape: [
+    ['dia','Diameter',40,250,1,120,'sphere cyl'],
+    ['height','Height',30,300,1,130,'cyl cone vase'],
+    ['open','Top Ø',20,240,1,76,'sphere cone vase'],
+    ['base','Base Ø',20,240,1,64,'sphere cone vase'],
+    ['belly','Belly Ø',30,250,1,120,'vase'],
+    ['bellyPos','Belly height',0.1,0.7,0.01,0.35,'vase'],
+    ['neck','Neck Ø',20,240,1,60,'vase'],
+    ['neckPos','Neck height',0.4,0.95,0.01,0.82,'vase'],
+    ['floor','Floor thick',1,8,0.5,3,REV],
+    ['hole','Cable hole Ø',0,30,1,0,REV],
+    ['fw','Frame width',40,250,1,110,'flat'],
+    ['border','Border',0,30,0.5,6,'flat']],
   gPhoto: [
     ['bright','Brightness',-0.5,0.5,0.01,0],
     ['contrast','Contrast',0.5,2.5,0.05,1.2],
@@ -107,33 +135,39 @@ const GROUPS = {
     ['panx','Pan left/right',-0.5,0.5,0.01,0],
     ['pany','Pan up/down',-0.5,0.5,0.01,0]],
   gPlace: [
-    ['width','Width (°)',30,220,1,80],
-    ['vpos','Height',-1,1,0.01,0.05],
+    ['width','Width (°)',30,220,1,80,REV],
+    ['vpos','Height',-1,1,0.01,0.05,REV],
     ['feather','Edge fade',0,0.3,0.01,0.08]],
   gThick: [
     ['tmin','Thinnest',0.4,2,0.1,0.8],
     ['tmax','Thickest',1.5,6,0.1,3.2],
-    ['tbase','Plain wall',1,5,0.1,2.4]],
-  gBowl: [
-    ['dia','Sphere Ø',60,250,1,120],
-    ['open','Top opening Ø',20,240,1,76],
-    ['base','Flat base Ø',20,240,1,64],
-    ['floor','Floor thick',1,8,0.5,3],
-    ['hole','Cable hole Ø',0,30,1,0]],
+    ['tbase','Plain wall',1,6,0.1,2.4]],
   gMesh: [['res','Detail (mm)',0.2,1.5,0.05,0.6]]
 };
+$('forms').innerHTML = FORMS.map(([id,l,svg]) => `<button type="button" data-v="${id}" aria-pressed="${id==='sphere'}"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>${l}</button>`).join('');
 for (const [g, list] of Object.entries(GROUPS)) {
-  $(g).innerHTML = list.map(([id,l,mi,ma,st,v]) =>
-    `<div class="row"><label for="${id}">${l}</label><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"><output id="${id}o"></output></div>`).join('');
+  $(g).innerHTML = list.map(([id,l,mi,ma,st,v,f]) =>
+    `<div class="row"${f?` data-f="${f}"`:''}><label for="${id}">${l}</label><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"><output id="${id}o"></output></div>`).join('');
 }
 const num = id => parseFloat($(id).value);
 const showVals = () => { for (const l of Object.values(GROUPS)) for (const [id] of l) $(id+'o').textContent = $(id).value; };
+const applyForm = () => {
+  const f = $('form').value;
+  for (const b of $('forms').children) b.setAttribute('aria-pressed', b.dataset.v===f);
+  for (const r of document.querySelectorAll('.row[data-f]')) r.hidden = !r.dataset.f.split(' ').includes(f);
+  $('dl').textContent = 'Download STL';
+};
+$('forms').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const h = $('form'); h.value = b.dataset.v; applyForm();
+  h.dispatchEvent(new Event('input',{bubbles:true}));
+});
 
 /* ---------- image source ---------- */
-let srcCanvas = null; // original image, scaled
+let srcCanvas = null;
 function sampleMoon() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', {willReadFrequently:true});
   x.fillStyle = '#000'; x.fillRect(0,0,512,512);
   const g = x.createRadialGradient(220,210,20,256,256,210);
   g.addColorStop(0,'#fff'); g.addColorStop(0.85,'#cfcfcf'); g.addColorStop(1,'#8a8a8a');
@@ -154,7 +188,7 @@ function loadFile(f) {
     const k = Math.min(1, 700/Math.max(img.width,img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    c.getContext('2d', {willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
     URL.revokeObjectURL(url); srcCanvas = c; schedule();
   };
   img.onerror = () => { $('warn').textContent = 'That file could not be read as an image.'; };
@@ -172,8 +206,8 @@ $('stage').addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTr
 let lum = null, lw = 0, lh = 0;
 function processImage() {
   const c = srcCanvas, w = c.width, h = c.height;
-  const d = c.getContext('2d').getImageData(0,0,w,h).data;
-  let L = new Float32Array(w*h);
+  const d = c.getContext('2d', {willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const L = new Float32Array(w*h);
   for (let i=0;i<w*h;i++) L[i] = (0.2126*d[i*4]+0.7152*d[i*4+1]+0.0722*d[i*4+2])/255;
   if ($('auto').checked) {
     const hist = new Uint32Array(256); for (const v of L) hist[Math.min(255,v*255|0)]++;
@@ -209,107 +243,187 @@ function lumAt(u,v,zoom,px,py){
   const a=lum[y0*lw+x0], b=lum[y0*lw+x1], c=lum[y1*lw+x0], d=lum[y1*lw+x1];
   return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy;
 }
-
-/* ---------- geometry ---------- */
-function readParams(){
-  const p={}; for (const l of Object.values(GROUPS)) for (const [id] of l) p[id]=num(id);
-  p.shape=$('shape').value; p.side=$('side').value; return p;
-}
-function build(p){
-  const warn=[];
-  const R=p.dia/2;
-  let tmin=Math.min(p.tmin,p.tmax-0.1), tmax=p.tmax, tbase=p.tbase;
-  const open=Math.min(p.open,p.dia-4), base=Math.min(p.base,p.dia-4);
-  if (open<p.open) warn.push('Top opening limited to sphere size.');
-  if (base<p.base) warn.push('Base limited to sphere size.');
-  const Rin = R - (p.side==='out'?tbase:Math.max(tbase,tmax)); // radius of the smooth inner sphere (outside relief)
-  const zt = Math.sqrt(R*R-(open/2)**2);
-  const zb = -Math.sqrt(R*R-(base/2)**2);
-  const zf = zb + p.floor;
-  const RinB = p.side==='out' ? Rin : R - tbase; // base radius of inner surface
-  if (zt >= RinB-0.5) throw new Error('Top opening too small for this wall: the rim would close up. Make the opening wider.');
-  if (zf <= -RinB+0.5) throw new Error('Floor is thicker than the bottom of the bowl allows. Reduce floor thickness or make the base wider.');
-  const outBotR=base/2, inFloorR=Math.sqrt(RinB*RinB-zf*zf), hole=p.hole/2;
-  if (hole>0 && hole>=Math.min(outBotR,inFloorR)-1) throw new Error('Cable hole is wider than the floor.');
-  const RoB = p.side==='out' ? R : R;
-  const phO0=Math.acos(zt/RoB), phO1=Math.acos(zb/RoB), phI0=Math.acos(zt/RinB), phI1=Math.acos(zf/RinB);
-
-  const nT = Math.max(48, Math.round(2*Math.PI*R/p.res));
-  const nR = Math.max(16, Math.round(R*(phO1-phO0)/p.res)+1);
-
-  // image window
-  const zc0=(zt+zf)/2, half=(zt-zf)/2*0.9;
-  const zc=zc0+p.vpos*half;
-  const phc=Math.acos(Math.max(-1,Math.min(1,zc/R)));
-  const W=p.width*Math.PI/180;
-  const H=W*Math.sin(phc)*(lh/lw)/1; // aspect-correct at center row
-  const thick=(th,ph)=>{
-    let d=th+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI;
-    const u=d/W+0.5, v=(ph-phc)/H+0.5;
-    const m=maskAt(u,v,p.shape,p.feather); if(m<=0) return tbase;
+function thickFn(p){
+  const tmin=Math.min(p.tmin,p.tmax-0.1), tmax=p.tmax, tb=p.tbase;
+  return (u,v)=>{
+    const m=maskAt(u,v,p.shape,p.feather); if(m<=0) return tb;
     const L=lumAt(u,v,p.zoom,p.panx,p.pany);
-    return tbase+(tmin+(1-L)*(tmax-tmin)-tbase)*m;
+    return tb+(tmin+(1-L)*(tmax-tmin)-tb)*m;
   };
-  if (W>=2*Math.PI*0.99) warn.push('Image wraps all the way round.');
-  if (phc-H/2<phO0 || phc+H/2>phO1) warn.push('The picture is cut by the rim or base; lower the width or move it.');
+}
 
-  const hasHole=hole>0;
+/* ---------- profiles (radius as a function of height) ---------- */
+function profile(p, warn){
+  const f=p.form;
+  if (f==='sphere'){
+    const R=p.dia/2, open=Math.min(p.open,p.dia-4), base=Math.min(p.base,p.dia-4);
+    if (open<p.open) warn.push('Top opening limited to the sphere size.');
+    if (base<p.base) warn.push('Base limited to the sphere size.');
+    const zc=Math.sqrt(R*R-(base/2)**2), H=zc+Math.sqrt(R*R-(open/2)**2);
+    return {H, top:Math.min(H+12, zc+R-0.3), r:z=>{const d=Math.max(-R+1e-3,Math.min(R-1e-3,z-zc));return Math.sqrt(R*R-d*d);}};
+  }
+  if (f==='cyl') return {H:p.height, top:p.height+12, r:()=>p.dia/2};
+  if (f==='cone') return {H:p.height, top:p.height+12, r:z=>Math.max(1,p.base/2+(p.open-p.base)/2*z/p.height)};
+  // vase: smooth steps between control points, flat (vertical) beyond them
+  const H=p.height, bz=p.bellyPos*H, nz=Math.max(p.neckPos*H, bz+0.1*H);
+  const P=[[0,p.base/2],[bz,p.belly/2],[Math.min(nz,H*0.97),p.neck/2],[H,p.open/2]];
+  return {H, top:H+12, r:z=>{
+    if (z<=0) return P[0][1]; if (z>=H) return P[3][1];
+    let k=0; while (z>P[k+1][0]) k++;
+    const t=(z-P[k][0])/(P[k+1][0]-P[k][0]), s=t*t*(3-2*t);
+    return P[k][1]+(P[k+1][1]-P[k][1])*s;
+  }};
+}
+const lerpP=(a,b,t)=>({r:a.r+(b.r-a.r)*t,z:a.z+(b.z-a.z)*t,nr:a.nr+(b.nr-a.nr)*t,nz:a.nz+(b.nz-a.nz)*t,S:a.S+(b.S-a.S)*t});
+function clip(pts,zhi,zlo){ // walk top to bottom, keep the part between zhi and zlo
+  const out=[]; let st=false;
+  for (let k=0;k<pts.length-1;k++){
+    const a=pts[k], b=pts[k+1];
+    if (!st){ if (a.z>=zhi && b.z<zhi){ out.push(lerpP(a,b,(a.z-zhi)/(a.z-b.z))); st=true; } else continue; }
+    if (b.z<=zlo){ out.push(lerpP(a,b,(a.z-zlo)/(a.z-b.z))); return out; }
+    out.push(b);
+  }
+  return null;
+}
+function resample(c,n){
+  const len=[0]; for (let k=1;k<c.length;k++) len.push(len[k-1]+Math.hypot(c[k].r-c[k-1].r,c[k].z-c[k-1].z));
+  const out=[], tot=len[len.length-1]; let k=0;
+  for (let i=0;i<n;i++){
+    const s=tot*i/(n-1); while (k<c.length-2 && len[k+1]<s) k++;
+    const q=lerpP(c[k],c[k+1],Math.min(1,(s-len[k])/((len[k+1]-len[k])||1)));
+    const l=Math.hypot(q.nr,q.nz)||1; q.nr/=l; q.nz/=l; out.push(q);
+  }
+  return {pts:out,len:tot};
+}
+
+/* ---------- revolved solid (bowl, cylinder, cup, vase) ---------- */
+function buildRevolved(p){
+  const warn=[], tb=p.tbase, T=thickFn(p);
+  const pr=profile(p,warn), H=pr.H, zf=p.floor;
+  if (zf>=H-2) throw new Error('The floor is as tall as the whole shape.');
+  // sample the profile from above the rim to below the base, top to bottom
+  const N=900, bot=-12, raw=[];
+  for (let k=0;k<N;k++){ const z=pr.top+(bot-pr.top)*k/(N-1); raw.push({r:pr.r(z),z}); }
+  let S=0;
+  for (let k=0;k<N;k++){
+    const a=raw[Math.max(0,k-1)], b=raw[Math.min(N-1,k+1)];
+    const tr=b.r-a.r, tz=b.z-a.z, l=Math.hypot(tr,tz)||1;
+    if (k>0) S+=Math.hypot(raw[k].r-raw[k-1].r, raw[k].z-raw[k-1].z);
+    raw[k].nr=-tz/l; raw[k].nz=tr/l; raw[k].S=S;
+  }
+  const outerC=clip(raw,H,0);
+  const innerRaw=raw.map(q=>({r:q.r-tb*q.nr,z:q.z-tb*q.nz,nr:q.nr,nz:q.nz,S:q.S}));
+  const innerC=clip(innerRaw,H,zf);
+  if (!outerC||!innerC) throw new Error('The wall is too thick for this shape. Make it wider or the wall thinner.');
+  if (innerC.some(q=>q.r<0.5)) throw new Error('The shape is too narrow for this wall thickness.');
+  const outerLen=resample(outerC,2).len;
+  const nR=Math.max(16,Math.round(outerLen/p.res)+1);
+  const O=resample(outerC,nR).pts, I=resample(innerC,nR).pts;
+  const rmax=Math.max(...O.map(q=>q.r));
+  const nT=Math.max(48,Math.round(2*Math.PI*rmax/p.res));
+  const hole=p.hole/2, hasHole=hole>0;
+  if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error('The cable hole is wider than the floor.');
+
+  // picture window, measured along the profile (S) and around (theta)
+  const Sa=O[0].S, Sb=O[nR-1].S, mid=(Sa+Sb)/2, half=(Sb-Sa)/2*0.9, Sc=mid-p.vpos*half;
+  let rc=O[0].r, best=Infinity;
+  for (const q of O){ const d=Math.abs(q.S-Sc); if (d<best){ best=d; rc=q.r; } }
+  const W=p.width*Math.PI/180, Hs=W*rc*(lh/lw);
+  if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push('The picture is cut by the rim or base; lower the width or move it.');
+  if (p.width>=356) warn.push('The picture wraps all the way round.');
+  const thick=(th,S)=>{ let d=th+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return T(d/W+0.5,(S-Sc)/Hs+0.5); };
+
   const nV=2*nR*nT+(hasHole?2*nT:2);
-  const pos=new Float32Array(nV*3), th=new Float32Array(nV);
-  let vi=0;
+  const pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
   const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
-  const surf=(ph0,ph1,rb,textured,sign)=>{
-    for(let i=0;i<nR;i++){
-      const ph=ph0+(ph1-ph0)*i/(nR-1), s=Math.sin(ph), c=Math.cos(ph);
-      for(let j=0;j<nT;j++){
-        const t=2*Math.PI*j/nT-Math.PI;
-        let T=(i===0||i===nR-1)?tbase:thick(t,ph);
-        let r=rb;
-        if(textured) r=rb+sign*(T-tbase);
-        put(r*s*Math.cos(t),r*s*Math.sin(t),r*c,T);
+  const surf=(C,textured,sign)=>{
+    for (let i=0;i<nR;i++){ const c=C[i];
+      for (let j=0;j<nT;j++){
+        const t=2*Math.PI*j/nT-Math.PI, Tv=(i===0||i===nR-1)?tb:thick(t,c.S), d=textured?sign*(Tv-tb):0;
+        const r=c.r+d*c.nr, z=c.z+d*c.nz;
+        put(r*Math.cos(t),r*Math.sin(t),z,Tv);
       }
     }
   };
-  // outside relief: outer = Rin+T; inside relief: inner = R-T
-  surf(phO0,phO1,R,p.side==='out',+1);
-  surf(phI0,phI1,RinB,p.side==='in',-1);
-  const O=(i,j)=>i*nT+(j%nT), I=(i,j)=>nR*nT+i*nT+(j%nT);
+  surf(O,p.side==='out',+1);
+  surf(I,p.side==='in',-1);
+  const Oi=(i,j)=>i*nT+(j%nT), Ii=(i,j)=>nR*nT+i*nT+(j%nT);
   let cB,cT,rB,rT;
-  if(hasHole){ rB=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),zb,p.floor);} rT=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),zf,p.floor);} }
-  else { cB=put(0,0,zb,p.floor); cT=put(0,0,zf,p.floor); }
+  if (hasHole){
+    rB=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),0,zf);}
+    rT=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),zf,zf);}
+  } else { cB=put(0,0,0,zf); cT=put(0,0,zf,zf); }
 
-  const nTri=2*2*(nR-1)*nT+2*nT+(hasHole?6*nT:2*nT);
+  const nTri=4*(nR-1)*nT+2*nT+(hasHole?6*nT:2*nT);
   const idx=new Uint32Array(nTri*3); let k=0;
   const tri=(a,b,c)=>{idx[k++]=a;idx[k++]=b;idx[k++]=c;};
-  for(let i=0;i<nR-1;i++) for(let j=0;j<nT;j++){
-    const a=O(i,j),b=O(i+1,j),c=O(i,j+1),d=O(i+1,j+1); tri(a,b,c); tri(c,b,d);
-    const e=I(i,j),f=I(i+1,j),g=I(i,j+1),h=I(i+1,j+1); tri(e,g,f); tri(g,h,f);
+  for (let i=0;i<nR-1;i++) for (let j=0;j<nT;j++){
+    const a=Oi(i,j),b=Oi(i+1,j),c=Oi(i,j+1),d=Oi(i+1,j+1); tri(a,b,c); tri(c,b,d);
+    const e=Ii(i,j),f=Ii(i+1,j),g=Ii(i,j+1),h=Ii(i+1,j+1); tri(e,g,f); tri(g,h,f);
   }
   const L=nR-1;
-  for(let j=0;j<nT;j++){
-    const oj=O(0,j),oj1=O(0,j+1),ij=I(0,j),ij1=I(0,j+1);
+  for (let j=0;j<nT;j++){
+    const oj=Oi(0,j),oj1=Oi(0,j+1),ij=Ii(0,j),ij1=Ii(0,j+1);
     tri(oj,oj1,ij); tri(oj1,ij1,ij);
-    const bj=O(L,j),bj1=O(L,j+1),fj=I(L,j),fj1=I(L,j+1);
-    if(hasHole){
+    const bj=Oi(L,j),bj1=Oi(L,j+1),fj=Ii(L,j),fj1=Ii(L,j+1);
+    if (hasHole){
       const hb=rB+j,hb1=rB+(j+1)%nT,ht=rT+j,ht1=rT+(j+1)%nT;
       tri(bj,hb,bj1); tri(bj1,hb,hb1);
       tri(fj,fj1,ht); tri(fj1,ht1,ht);
       tri(hb,ht,hb1); tri(hb1,ht,ht1);
     } else { tri(bj,cB,bj1); tri(fj,fj1,cT); }
   }
-  return {pos,th,idx,nTri,warn,dims:{zt,zb,d:p.dia+(p.side==='out'?2*Math.max(0,tmax-tbase):0),h:zt-zb,open,base},tmin,tmax};
+  const relief=p.side==='out'?Math.max(0,p.tmax-tb):0;
+  return {pos,th,idx,nTri,warn,cy:H/2,size:Math.max(H,2*rmax),
+    label:`Ø ${(2*rmax+2*relief).toFixed(0)} × ${H.toFixed(0)} mm high · opening Ø ${(2*O[0].r).toFixed(0)}`};
+}
+
+/* ---------- flat picture frame ---------- */
+function buildFlat(p){
+  const warn=[], tb=p.tbase, T=thickFn(p), F=Math.max(tb,p.tmax), out=p.side==='out';
+  const fw=p.fw, b=Math.min(p.border,fw/2-10), wi=fw-2*b, hi=wi*lh/lw, Hp=hi+2*b;
+  const nx=Math.max(8,Math.round(fw/p.res)+1), nz=Math.max(8,Math.round(Hp/p.res)+1);
+  const nV=2*nx*nz, pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
+  const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
+  const Tg=new Float32Array(nx*nz);
+  for (let i=0;i<nz;i++) for (let j=0;j<nx;j++){
+    const x=-fw/2+fw*j/(nx-1), z=Hp-Hp*i/(nz-1);
+    Tg[i*nx+j]=T((x+fw/2-b)/wi,(Hp-b-z)/hi);
+  }
+  for (let back=0;back<2;back++) for (let i=0;i<nz;i++) for (let j=0;j<nx;j++){
+    const x=-fw/2+fw*j/(nx-1), z=Hp-Hp*i/(nz-1), t=Tg[i*nx+j];
+    const y = back ? (out?0:-F+t) : (out?-t:-F);
+    put(x,y,z,t);
+  }
+  const Fi=(i,j)=>i*nx+j, Bi=(i,j)=>nx*nz+i*nx+j;
+  const loop=[];
+  for (let j=0;j<nx-1;j++) loop.push([0,j]);
+  for (let i=0;i<nz-1;i++) loop.push([i,nx-1]);
+  for (let j=nx-1;j>0;j--) loop.push([nz-1,j]);
+  for (let i=nz-1;i>0;i--) loop.push([i,0]);
+  const nTri=4*(nx-1)*(nz-1)+2*loop.length, idx=new Uint32Array(nTri*3); let k=0;
+  const tri=(a,b,c)=>{idx[k++]=a;idx[k++]=b;idx[k++]=c;};
+  for (let i=0;i<nz-1;i++) for (let j=0;j<nx-1;j++){
+    const a=Fi(i,j),bb=Fi(i+1,j),c=Fi(i,j+1),d=Fi(i+1,j+1); tri(a,bb,c); tri(c,bb,d);
+    const e=Bi(i,j),f=Bi(i+1,j),g=Bi(i,j+1),h=Bi(i+1,j+1); tri(e,g,f); tri(g,h,f);
+  }
+  for (let n=0;n<loop.length;n++){
+    const [i0,j0]=loop[n], [i1,j1]=loop[(n+1)%loop.length];
+    const fp=Fi(i0,j0), fq=Fi(i1,j1), bp=Bi(i0,j0), bq=Bi(i1,j1);
+    tri(fp,fq,bp); tri(fq,bq,bp);
+  }
+  if (b<p.border) warn.push('Border limited to the frame width.');
+  return {pos,th,idx,nTri,warn,cy:Hp/2,size:Math.max(fw,Hp),
+    label:`${fw.toFixed(0)} × ${Hp.toFixed(0)} mm, ${F.toFixed(1)} mm thick · print it standing up`};
 }
 
 /* ---------- flat lit preview ---------- */
 function drawLit(p){
-  const cv=$('lit'), x=cv.getContext('2d'); const W=220, H=Math.round(220*lh/lw);
+  const cv=$('lit'), x=cv.getContext('2d'), W=190, H=Math.round(190*lh/lw);
   cv.width=W; cv.height=H; const im=x.createImageData(W,H);
-  const tmin=Math.min(p.tmin,p.tmax-0.1), k=1.4;
-  for(let y=0;y<H;y++) for(let xx=0;xx<W;xx++){
-    const u=xx/(W-1), v=y/(H-1), m=maskAt(u,v,p.shape,p.feather);
-    const L=lumAt(u,v,p.zoom,p.panx,p.pany);
-    const T=p.tbase+(tmin+(1-L)*(p.tmax-tmin)-p.tbase)*m;
-    const g=Math.min(1,0.04+1.1*Math.exp(-k*Math.max(0,T-tmin)));
+  const T=thickFn(p), tmin=Math.min(p.tmin,p.tmax-0.1), k=1.4;
+  for (let y=0;y<H;y++) for (let xx=0;xx<W;xx++){
+    const g=Math.min(1,0.04+1.1*Math.exp(-k*Math.max(0,T(xx/(W-1),y/(H-1))-tmin)));
     const o=(y*W+xx)*4; im.data[o]=255*Math.pow(g,1/2.2); im.data[o+1]=255*Math.pow(g*0.72,1/2.2); im.data[o+2]=255*Math.pow(g*0.42,1/2.2); im.data[o+3]=255;
   }
   x.putImageData(im,0,0);
@@ -318,47 +432,51 @@ function drawLit(p){
 /* ---------- STL ---------- */
 function stl(m){
   const {pos,idx,nTri}=m, buf=new ArrayBuffer(84+nTri*50), dv=new DataView(buf);
-  const hdr='Lithophane lamp bowl, mm, Z up'; for(let i=0;i<hdr.length;i++) dv.setUint8(i,hdr.charCodeAt(i));
+  const hdr='Lithophane lamp, mm, Z up'; for(let i=0;i<hdr.length;i++) dv.setUint8(i,hdr.charCodeAt(i));
   dv.setUint32(80,nTri,true); let o=84;
-  for(let t=0;t<nTri;t++){
+  for (let t=0;t<nTri;t++){
     const a=idx[t*3]*3,b=idx[t*3+1]*3,c=idx[t*3+2]*3;
     const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vy=pos[c+1]-pos[a+1],vz=pos[c+2]-pos[a+2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz)||1;
     dv.setFloat32(o,nx/l,true);dv.setFloat32(o+4,ny/l,true);dv.setFloat32(o+8,nz/l,true);o+=12;
-    for(const q of [a,b,c]){dv.setFloat32(o,pos[q],true);dv.setFloat32(o+4,pos[q+1],true);dv.setFloat32(o+8,pos[q+2],true);o+=12;}
+    for (const q of [a,b,c]){dv.setFloat32(o,pos[q],true);dv.setFloat32(o+4,pos[q+1],true);dv.setFloat32(o+8,pos[q+2],true);o+=12;}
     o+=2;
   }
   return buf;
 }
 
 /* ---------- scheduling ---------- */
-let mesh=null, timer=0, view=null;
+function readParams(){
+  const p={}; for (const l of Object.values(GROUPS)) for (const [id] of l) p[id]=num(id);
+  p.shape=$('shape').value; p.side=$('side').value; p.form=$('form').value; return p;
+}
+let mesh=null, timer=0, view=null, lastForm='';
 function schedule(){ showVals(); clearTimeout(timer); $('status').textContent='Updating…'; timer=setTimeout(update,180); }
 function update(){
-  if(!srcCanvas) srcCanvas=sampleMoon();
+  if (!srcCanvas) srcCanvas=sampleMoon();
   const p=readParams();
   processImage(); drawLit(p);
-  try{
-    mesh=build(p);
+  try {
+    mesh = p.form==='flat' ? buildFlat(p) : buildRevolved(p);
     $('warn').textContent=mesh.warn.join(' ');
-    $('stats').textContent=`${mesh.nTri.toLocaleString()} triangles · STL about ${(mesh.nTri*50/1048576).toFixed(1)} MB · Ø ${mesh.dims.d.toFixed(0)} × ${mesh.dims.h.toFixed(0)} mm high · opening Ø ${mesh.dims.open.toFixed(0)}`;
+    $('stats').textContent=`${mesh.nTri.toLocaleString()} triangles · STL about ${(mesh.nTri*50/1048576).toFixed(1)} MB · ${mesh.label}`;
     $('dl').disabled=false;
-    if(view) view.show(mesh,p);
+    if (view){ view.show(mesh, p.form!==lastForm); lastForm=p.form; }
     $('status').textContent=view?'Ready':'Loading 3D…';
-  }catch(e){ mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('status').textContent='Check settings'; }
+  } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('status').textContent='Check settings'; }
 }
-document.querySelector('aside').addEventListener('input', e=>{ if(e.target.id!=='file') schedule(); });
+document.querySelector('aside').addEventListener('input', e=>{ if (e.target.id!=='file') schedule(); });
 
 /* ---------- download ---------- */
 let dlCap=null;
-(async()=>{ try{ if(window.claude?.use) dlCap=await window.claude.use('downloads'); }catch{} })();
+(async()=>{ try{ if (window.claude?.use) dlCap=await window.claude.use('downloads'); }catch{} })();
 $('dl').addEventListener('click', async ()=>{
-  if(!mesh) return;
-  const blob=new Blob([stl(mesh)],{type:'model/stl'}), name='lithophane-bowl.stl';
-  if(dlCap){
-    try{ await dlCap.save({filename:name,data:blob}); $('warn').textContent=''; }
-    catch(e){ $('warn').textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
-  } else if(window.claude){
+  if (!mesh) return;
+  const blob=new Blob([stl(mesh)],{type:'model/stl'}), name=`lithophane-${$('form').value}.stl`;
+  if (dlCap){
+    try { await dlCap.save({filename:name,data:blob}); $('warn').textContent=''; }
+    catch(e) { $('warn').textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
+  } else if (window.claude) {
     $('warn').textContent='Download is not available in this view. Open the page in claude.ai in a browser.';
   } else {
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
@@ -370,7 +488,10 @@ let lamp=true;
 const setMode=on=>{ lamp=on; $('mLamp').setAttribute('aria-pressed',on); $('mDay').setAttribute('aria-pressed',!on); view?.mode(on); };
 $('mLamp').addEventListener('click',()=>setMode(true));
 $('mDay').addEventListener('click',()=>setMode(false));
+// keep the hidden shape field in step if the page restores it after a reload
+$('form').addEventListener('input', applyForm);
 
+applyForm();
 showVals();
 update();
 
@@ -380,7 +501,6 @@ import('three').then(async THREE=>{
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
   renderer.domElement.className='gl'; stage.prepend(renderer.domElement);
   const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(35,1,1,5000);
-  cam.position.set(60,70,260);
   const ctl=new OrbitControls(cam,renderer.domElement); ctl.enableDamping=true;
   scene.add(new THREE.HemisphereLight(0xfff6ea,0x3a2f28,1.1));
   const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(-120,160,200); scene.add(sun);
@@ -388,25 +508,27 @@ import('three').then(async THREE=>{
   const glow=new THREE.ShaderMaterial({uniforms:{k:{value:1.4},tmin:{value:0.8}},
     vertexShader:`attribute float thick;varying float vT;varying vec3 vN;varying vec3 vV;void main(){vT=thick;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
     fragmentShader:`uniform float k;uniform float tmin;varying float vT;varying vec3 vN;varying vec3 vV;void main(){float tr=exp(-k*max(vT-tmin,0.));float f=abs(dot(normalize(vN),normalize(vV)));vec3 c=vec3(1.,.72,.42)*(.03+1.1*tr)*(.55+.45*f);gl_FragColor=vec4(pow(min(c,vec3(1.)),vec3(1./2.2)),1.);}`});
-  const geo=new THREE.BufferGeometry(), obj=new THREE.Mesh(geo,glow);
+  let geo=new THREE.BufferGeometry();
+  const obj=new THREE.Mesh(geo,glow);
   obj.rotation.x=-Math.PI/2; scene.add(obj);
   const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
   const ro=new ResizeObserver(size); ro.observe(stage); size();
-  let framed=false;
   view={
-    show(m,p){
-      geo.setAttribute('position',new THREE.BufferAttribute(m.pos,3));
-      geo.setAttribute('thick',new THREE.BufferAttribute(m.th,1));
-      geo.setIndex(new THREE.BufferAttribute(m.idx,1));
-      geo.computeVertexNormals(); geo.computeBoundingSphere();
-      glow.uniforms.tmin.value=m.tmin;
-      ctl.target.set(0,(m.dims.zt+m.dims.zb)/2,0);
-      if(!framed){framed=true;const d=p.dia*2.3;cam.position.set(d*0.25,d*0.3,d);}
+    show(m,refit){
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));
+      g.setAttribute('thick',new THREE.BufferAttribute(m.th,1));
+      g.setIndex(new THREE.BufferAttribute(m.idx,1));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      obj.geometry=g; geo.dispose(); geo=g;
+      glow.uniforms.tmin.value=Math.min(num('tmin'),num('tmax')-0.1);
+      ctl.target.set(0,m.cy,0);
+      if (refit){ const d=m.size*2.4; cam.position.set(d*0.25,m.cy+d*0.25,d); }
     },
     mode(on){ obj.material=on?glow:day; scene.background=new THREE.Color(on?0x0d0a08:0x3a332d); }
   };
   view.mode(lamp);
-  if(mesh) view.show(mesh,readParams());
+  if (mesh){ view.show(mesh,true); lastForm=$('form').value; }
   $('status').textContent=mesh?'Ready':'Check settings';
   renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
 }).catch(()=>{ $('status').textContent='3D preview could not load; STL export still works.'; });
