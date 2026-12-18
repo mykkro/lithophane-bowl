@@ -21,7 +21,7 @@ A second mode ("Print blocks" switch at the top) turns a picture with a few colo
 
 - Upload flat-colour artwork or an approximate JPEG/photo; the number of colours is found automatically (blended edge shades and JPEG noise are ignored), white or else the most common colour is the paper
 - Or set 1–6 ink colours by hand; change colours, choose the paper colour and the print order
-- Speck removal, overlap (trap) under later colours, smoothing
+- Speck removal, smooth edges (pixel steps become clean curves, mesh edges follow them), round overlap (trap) under later colours
 - Mirrored relief, corner notch + jig key for registration, engraved layer number
 - Simulated print preview and 3D preview of all blocks and the jig
 - One watertight STL per block, plus the jig

@@ -264,6 +264,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Flat colours work best:</b> artwork, a logo, a poster-style illustration, or a photo with strong shapes.</li>
 <li><b>1 to 5 ink colours.</b> One block gives a single-colour stamp; each extra colour adds a block.</li>
 <li><b>Fine detail:</b> lines thinner than about 0.8 mm print unreliably. Raise Remove specks to clear noise and tiny islands.</li>
+<li><b>Smooth edges</b> rounds off the pixel steps of the picture, so the blocks get clean curves. Raise it for blurry photos; lower it for sharp corners and small lettering.</li>
 <li><b>The simulated print</b> in the corner of the preview shows the result before you print anything.</li>
 </ul></section>
 <section><h3>Colours and order</h3><ul>
@@ -365,6 +366,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Nejlépe fungují plné barvy:</b> grafika, logo, plakátová ilustrace nebo fotka s výraznými tvary.</li>
 <li><b>1 až 5 barev.</b> Jeden štoček dá jednobarevné razítko; každá další barva přidá štoček.</li>
 <li><b>Jemné detaily:</b> čáry tenčí než asi 0,8 mm se tisknou nespolehlivě. Zvyšte Odstranit drobnosti, aby zmizel šum a malé ostrůvky.</li>
+<li><b>Vyhladit hrany</b> zaobluje pixelové schodky obrázku, takže štočky mají čisté křivky. U rozmazaných fotek ho zvyšte, pro ostré rohy a drobné písmo snižte.</li>
 <li><b>Simulovaný otisk</b> v rohu náhledu ukáže výsledek ještě před tiskem.</li>
 </ul></section>
 <section><h3>Barvy a pořadí</h3><ul>
@@ -418,6 +420,7 @@ const CS = {
 "Ink colours (blocks)": "Barvy (štočky)",
 "Colour tolerance": "Tolerance barev",
 "Remove specks (mm)": "Odstranit drobnosti (mm)",
+"Smooth edges (mm)": "Vyhladit hrany (mm)",
 "Overlap (mm)": "Přesah (mm)",
 "Colours and print order": "Barvy a pořadí tisku",
 "Find colours again": "Najít barvy znovu",
@@ -792,7 +795,7 @@ function resample(c,n){
 // sideways (wrapping round for revolved shapes). Cells for which removed() is true are cut
 // out; every edge between a kept cell and a cut (or missing) cell gets a wall, so the
 // result is always closed. skipBottom leaves the last row open for a floor added by extra().
-function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom,holeWalls=true){
+function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom,holeWalls=true,diag=null){
   const nV=2*nR*nC+(extraV||0), pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
   const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
   for (let s=0;s<2;s++) for (let i=0;i<nR;i++) for (let j=0;j<nC;j++){ const q=P(s,i,j); put(q[0],q[1],q[2],q[3]); }
@@ -805,7 +808,8 @@ function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom,holeWalls=true){
   for (let i=0;i<nR-1;i++) for (let j=0;j<nCC;j++){
     if (cut(i,j)) continue;
     const a=O(i,j),b=O(i+1,j),c=O(i,j+1),d=O(i+1,j+1), e=I(i,j),f=I(i+1,j),g=I(i,j+1),h=I(i+1,j+1);
-    tri(a,b,c); tri(c,b,d); tri(e,g,f); tri(g,h,f);
+    if (diag&&diag(i,j)){ tri(a,b,d); tri(a,d,c); tri(e,h,f); tri(e,g,h); } // split along the other diagonal
+    else { tri(a,b,c); tri(c,b,d); tri(e,g,f); tri(g,h,f); }
     if (gone(i,j-1)){ tri(a,e,b); tri(b,e,f); }
     if (gone(i,j+1)){ tri(c,d,g); tri(d,h,g); }
     if (gone(i-1,j)){ tri(a,c,e); tri(c,g,e); }
@@ -1241,6 +1245,7 @@ const BGROUPS = {
     ['bTol','Colour tolerance',10,90,1,40],
     ['bSmooth','Smoothing',0,4,1,1],
     ['bSpeck','Remove specks (mm)',0,5,0.1,1],
+    ['bEdge','Smooth edges (mm)',0,2,0.1,0.6],
     ['bTrap','Overlap (mm)',0,1,0.05,0.3]],
   gBPlate: [
     ['bW','Picture width',30,250,1,100],
@@ -1283,7 +1288,7 @@ function bSample(){ // flat-colour poster: sun over hills, three inks on white p
   return bSampleC=c;
 }
 function bPrepare(){
-  const src=userPhoto?srcCanvas:bSample(), k=Math.min(1,500/Math.max(src.width,src.height));
+  const src=userPhoto?srcCanvas:bSample(), k=Math.min(1,700/Math.max(src.width,src.height));
   const w=Math.max(8,Math.round(src.width*k)), h=Math.max(8,Math.round(src.height*k));
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,w,h);
@@ -1374,6 +1379,17 @@ function bFindColours(){
   if (auto) $('bN').value=Math.max(1,inks.length);
   bPalDirty=false; bSel=-1;
 }
+// Gaussian-like blur (three box passes, sigma about r) of a w×h float field, in place
+function bBlur(a,w,h,r){
+  if (r<1) return a;
+  const t=new Float32Array(Math.max(w,h));
+  const pass=(len,cnt,idx)=>{ for (let k=0;k<cnt;k++){ let s=0; const at=i=>a[idx(k,Math.min(len-1,Math.max(0,i)))];
+    for (let i=-r;i<=r;i++) s+=at(i);
+    for (let i=0;i<len;i++){ t[i]=s/(2*r+1); s+=at(i+r+1)-at(i-r); }
+    for (let i=0;i<len;i++) a[idx(k,i)]=t[i]; } };
+  for (let n=0;n<3;n++){ pass(w,h,(y,x)=>y*w+x); pass(h,w,(x,y)=>y*w+x); }
+  return a;
+}
 function bAssign(){
   const n=bw*bh, lab=new Uint8Array(n), P=bPal.map(p=>p.c);
   for (let i=0;i<n;i++){ const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]]; let b=0,bd=Infinity; for (let j=0;j<P.length;j++){ const d=cdist(p,P[j]); if(d<bd){bd=d;b=j;} } lab[i]=b; }
@@ -1402,17 +1418,30 @@ function bAssign(){
       if (t<minA){ let best=-1,bc=0; cnt.forEach((c,j)=>{ if(c>bc){bc=c;best=j;} }); if (best>=0) for (let k=0;k<t;k++) lab[q[k]]=best; }
     }
   }
+  // smooth the borders between colours: blur each colour's area and give every pixel to the
+  // strongest one. Zigzag pixel steps become smooth curves, and the colours still tile the picture.
+  const sig=num('bEdge')/bMMpx;
+  if (sig>=1 && P.length>1){
+    const S=P.map((c,j)=>{ const a=new Float32Array(n); for (let i=0;i<n;i++) a[i]=lab[i]===j?1:0; return bBlur(a,bw,bh,Math.round(sig)); });
+    for (let i=0;i<n;i++){ let b=lab[i],bv=-1; for (let j=0;j<P.length;j++) if (S[j][i]>bv){bv=S[j][i];b=j;} lab[i]=b; }
+  }
   bLab=lab;
   const cnt=new Array(P.length).fill(0); for (const l of lab) cnt[l]++;
   bPal.forEach((p,j)=>p.share=cnt[j]/n);
   // masks per colour, spread by the overlap under every colour printed after it
-  const trap=Math.round(num('bTrap')/bMMpx), last=bPal.map((p,j)=>j).filter(j=>!bPal[j].paper).pop();
+  const last=bPal.map((p,j)=>j).filter(j=>!bPal[j].paper).pop();
+  // round brush for the overlap, so it grows evenly in every direction
+  const tr=num('bTrap')/bMMpx, R=Math.ceil(tr), disc=[];
+  for (let dy=-R;dy<=R;dy++) for (let dx=-R;dx<=R;dx++) if ((dx||dy) && dx*dx+dy*dy<=tr*tr+0.25) disc.push([dx,dy]);
   bMasks=bPal.map((p,j)=>{
     if (p.paper) return null;
-    let m=new Uint8Array(n); for (let i=0;i<n;i++) m[i]=lab[i]===j?1:0;
-    if (j!==last) for (let r=0;r<trap;r++){ const o=m.slice(); for (let y=0;y<bh;y++) for (let x=0;x<bw;x++){ const i=y*bw+x; if (o[i]) continue;
-      if ((x>0&&o[i-1])||(x<bw-1&&o[i+1])||(y>0&&o[i-bw])||(y<bh-1&&o[i+bw])) m[i]=1; } }
-    return m;
+    const m=new Float32Array(n); for (let i=0;i<n;i++) m[i]=lab[i]===j?1:0;
+    if (j!==last && disc.length){ const o=m.slice();
+      for (let y=0;y<bh;y++) for (let x=0;x<bw;x++){ const i=y*bw+x; if (!o[i]) continue;
+        let edge=false; for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx,yy=y+dy; if (xx>=0&&yy>=0&&xx<bw&&yy<bh&&!o[yy*bw+xx]) { edge=true; break; } }
+        if (edge) for (const [dx,dy] of disc){ const xx=x+dx,yy=y+dy; if (xx>=0&&yy>=0&&xx<bw&&yy<bh) m[yy*bw+xx]=1; } } }
+    // a light blur turns the pixel mask into a smooth field; its 0.5 line is the block's edge
+    return bBlur(m,bw,bh,2);
   });
 }
 function bMaskAt(m,u,v){ // bilinear, 0..1
@@ -1440,18 +1469,52 @@ function bBlock(j,res){
   const order=bPal.slice(0,j+1).filter(p=>!p.paper).length;
   const lbl=$('bLabel').checked && D.mg>=4 ? digitMask(String(order)) : null, ls=Math.min(D.mg-1.5,8);
   const notch=$('bNotch').checked ? D.notch+res : 0; // cut a little over the key size
-  const hgt=(x,y)=>{
-    let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih;
-    if (mir) u=1-u;
-    if (u>=0&&u<=1&&v>=0&&v<=1) return bMaskAt(m,u,v)>=0.5 ? base+rel : base;
-    if (lbl){ // number in the bottom-right margin corner, read from above
+  // field: mask level minus 0.5 inside the picture (NaN outside), height per grid point
+  const N=nx*ny, F=new Float32Array(N), Z=new Float32Array(N), DX=new Float32Array(N), DY=new Float32Array(N);
+  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){
+    const k=i*nx+jj, x=jj*dx, y=D.H-i*dy;
+    let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih; if (mir) u=1-u;
+    F[k]=NaN; Z[k]=base;
+    if (u>=0&&u<=1&&v>=0&&v<=1){ F[k]=bMaskAt(m,u,v)-0.5; Z[k]=F[k]>=0?base+rel:base; }
+    else if (lbl){ // number in the bottom-right margin corner, read from above
       const lx=(x-(D.W-0.75-ls))/ls, ly=1-(y-0.75)/ls;
-      if (lx>=0&&lx<1&&ly>=0&&ly<1 && lbl[Math.floor(ly*64)*64+Math.floor(lx*64)]) return base-0.6;
+      if (lx>=0&&lx<1&&ly>=0&&ly<1 && lbl[Math.floor(ly*64)*64+Math.floor(lx*64)]) Z[k]=base-0.6;
     }
-    return base;
-  };
-  return shell(ny,nx,false,(s,i,jj)=>{ const x=jj*dx, y=D.H-i*dy, z=s?0:hgt(x,y); return [x,y,z,z]; },
-    notch?(i,jj)=>(jj+0.5)*dx<notch && D.H-(i+0.5)*dy>D.H-notch:null);
+  }
+  // move each raised point at the relief's edge onto the smooth edge line (Newton steps along
+  // the field's slope to where it crosses 0), so the printing face gets smooth outlines
+  const fAt=(x,y)=>{ let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih; if (mir) u=1-u; return bMaskAt(m,u,v)-0.5; };
+  const nb=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]], lim=0.9*Math.min(dx,dy), h=0.02;
+  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){ const k=i*nx+jj; if (!(F[k]>=0)) continue;
+    let edge=false;
+    for (const [di,dj] of nb){ const ii=i+di, j2=jj+dj; if (ii>=0&&j2>=0&&ii<ny&&j2<nx&&F[ii*nx+j2]<0){ edge=true; break; } } // also diagonal neighbours
+    if (!edge) continue;
+    const x0=jj*dx, y0=D.H-i*dy; let x=x0, y=y0;
+    for (let it=0;it<4;it++){
+      const f=fAt(x,y), gx=(fAt(x+h,y)-fAt(x-h,y))/(2*h), gy=(fAt(x,y+h)-fAt(x,y-h))/(2*h), g2=gx*gx+gy*gy;
+      if (g2<1e-6) break;
+      x-=f*gx/g2; y-=f*gy/g2;
+      const L=Math.hypot(x-x0,y-y0); if (L>lim){ x=x0+(x-x0)*lim/L; y=y0+(y-y0)*lim/L; }
+    }
+    DX[k]=x-x0; DY[k]=y-y0; }
+  // never fold a triangle over: shrink the moves around any cell that would turn inside out
+  const area=(a,b,c,xa,ya,xb,yb,xc,yc)=>(xb+DX[b]-xa-DX[a])*(yc+DY[c]-ya-DY[a])-(xc+DX[c]-xa-DX[a])*(yb+DY[b]-ya-DY[a]);
+  for (let it=0;it<30;it++){ let bad=false;
+    for (let i=0;i<ny-1;i++) for (let jj=0;jj<nx-1;jj++){
+      const a=i*nx+jj, b=a+nx, c=a+1, d=b+1;
+      if (!(DX[a]||DY[a]||DX[b]||DY[b]||DX[c]||DY[c]||DX[d]||DY[d])) continue;
+      const x0=jj*dx, x1=x0+dx, y0=D.H-i*dy, y1=y0-dy, lim=0.15*dx*dy; // undistorted areas are +dx*dy
+      if (area(a,b,c,x0,y0,x0,y1,x1,y0)<lim || area(c,b,d,x1,y0,x0,y1,x1,y1)<lim || area(a,b,d,x0,y0,x0,y1,x1,y1)<lim || area(a,d,c,x0,y0,x1,y1,x1,y0)<lim){
+        bad=true; for (const q of [a,b,c,d]){ if (it<6){ DX[q]*=0.5; DY[q]*=0.5; } else { DX[q]=0; DY[q]=0; } } }
+    }
+    if (!bad) break; }
+  return shell(ny,nx,false,(s,i,jj)=>{ const k=i*nx+jj, x=jj*dx, y=D.H-i*dy;
+      return s ? [x,y,0,0] : [x+DX[k],y+DY[k],Z[k],Z[k]]; },
+    notch?(i,jj)=>(jj+0.5)*dx<notch && D.H-(i+0.5)*dy>D.H-notch:null, 0,null,false,true,
+    // pick each cell's diagonal so raised points along an edge stay joined by the top face
+    (i,jj)=>{ const a=i*nx+jj, hi=q=>Z[q]>base+0.01, A=hi(a), B=hi(a+nx), C=hi(a+1), Dd=hi(a+nx+1), n=A+B+C+Dd;
+      if (n===1||n===3) return n===1 ? (B||C) : (!B||!C); // lone high (low) corner: cut it off on its own
+      return n===2 && A && Dd; });
 }
 function bJig(){
   const D=bDims(), c=num('bClr'), w=num('bJigWall'), h=num('bJigH'), n=$('bNotch').checked?D.notch:0;
@@ -1471,7 +1534,8 @@ function bDrawSim(){
   const paper=bPal.find(p=>p.paper)?.c||[255,255,255];
   for (let y=0;y<H;y++) for (let xx=0;xx<W;xx++){
     const u=xx/(W-1), v=y/(H-1); let c=paper;
-    bPal.forEach((p,j)=>{ if (!p.paper && bMaskAt(bMasks[j],u,v)>=0.5) c=p.c; });
+    bPal.forEach((p,j)=>{ if (p.paper) return; const a=Math.min(1,Math.max(0,(bMaskAt(bMasks[j],u,v)-0.38)/0.24)); // soft edge
+      if (a>0) c=c.map((v0,k)=>v0+(p.c[k]-v0)*a); });
     const o=(y*W+xx)*4; im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=255;
   }
   x.putImageData(im,0,0);
