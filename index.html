@@ -1408,7 +1408,16 @@ function bAssign(){
       has.fill(0); let any=false;
       for (let yy=Math.max(0,y-R);yy<=Math.min(bh-1,y+R);yy++) for (let xx=Math.max(0,x-R);xx<=Math.min(bw-1,x+R);xx++){ const j=yy*bw+xx; if (F[j]){ has[lab0[j]]=1; any=true; } }
       if (!any||has[lab0[i]]) continue;
-      const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]]; let b=lab0[i],bd=Infinity;
+      const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]];
+      // only a blend: the pixel must sit closer to the mix line of two nearby colours than to its own
+      // colour, else it is a real thin line or dot (no flat area of its own) and stays
+      const own=Math.hypot(...p.map((v,c)=>v-P[lab0[i]][c])); let blend=Infinity;
+      for (let a=0;a<P.length;a++) if (has[a]) for (let b2=a;b2<P.length;b2++) if (has[b2]){
+        const ab=P[b2].map((v,c)=>v-P[a][c]), ap=p.map((v,c)=>v-P[a][c]), L2=ab.reduce((q,v)=>q+v*v,0);
+        const t=L2?Math.max(0,Math.min(1,ap.reduce((q,v,c)=>q+v*ab[c],0)/L2)):0;
+        blend=Math.min(blend,Math.hypot(...ap.map((v,c)=>v-t*ab[c]))); }
+      if (blend>=own) continue;
+      let b=lab0[i],bd=Infinity;
       for (let j=0;j<P.length;j++) if (has[j]){ const d=cdist(p,P[j]); if(d<bd){bd=d;b=j;} }
       lab[i]=b; }
   }
@@ -1482,36 +1491,44 @@ function reliefMesh(W,H,res,field,top,low,removed){
   // move each raised point at the relief's edge onto the smooth edge line (Newton steps along
   // the field's slope to where it crosses 0), so the printing face gets smooth outlines
   const nb=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]], lim=0.9*Math.min(dx,dy), h=0.02;
-  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){ const k=i*nx+jj; if (!HI[k]) continue;
+  // The low points next to the edge go onto the same line, pushed out by a small draft, so the
+  // walls stand nearly upright with a smooth foot instead of a grid zigzag.
+  const draft=Math.min(0.2,0.3*Math.min(dx,dy));
+  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){ const k=i*nx+jj; if (Number.isNaN(F[k])) continue;
     let edge=false;
-    for (const [di,dj] of nb){ const ii=i+di, j2=jj+dj; if (ii>=0&&j2>=0&&ii<ny&&j2<nx&&F[ii*nx+j2]<0){ edge=true; break; } } // also diagonal neighbours
+    for (const [di,dj] of nb){ const ii=i+di, j2=jj+dj; if (ii<0||j2<0||ii>=ny||j2>=nx) continue; const q=ii*nx+j2;
+      if (HI[k] ? F[q]<0 : HI[q]){ edge=true; break; } } // also diagonal neighbours
     if (!edge) continue;
-    const x0=jj*dx, y0=H-i*dy; let x=x0, y=y0;
+    const x0=jj*dx, y0=H-i*dy; let x=x0, y=y0, gx=0, gy=0, ok=true;
     for (let it=0;it<4;it++){
-      const f=field(x,y), gx=(field(x+h,y)-field(x-h,y))/(2*h), gy=(field(x,y+h)-field(x,y-h))/(2*h), g2=gx*gx+gy*gy;
-      if (!(g2>1e-6)) break;
+      const f=field(x,y); gx=(field(x+h,y)-field(x-h,y))/(2*h); gy=(field(x,y+h)-field(x,y-h))/(2*h); const g2=gx*gx+gy*gy;
+      if (!(g2>1e-6)||Number.isNaN(f)){ ok=it>0; break; }
       x-=f*gx/g2; y-=f*gy/g2;
-      const L=Math.hypot(x-x0,y-y0); if (L>lim){ x=x0+(x-x0)*lim/L; y=y0+(y-y0)*lim/L; }
     }
+    if (!ok) continue;
+    if (!HI[k]){ const g=Math.hypot(gx,gy); if (g>1e-6){ x-=gx/g*draft; y-=gy/g*draft; } }
+    const L=Math.hypot(x-x0,y-y0); if (L>lim){ x=x0+(x-x0)*lim/L; y=y0+(y-y0)*lim/L; }
     DX[k]=x-x0; DY[k]=y-y0; }
+  const diagOf=(i,jj)=>{ const a=i*nx+jj, A=HI[a], B=HI[a+nx], C=HI[a+1], Dd=HI[a+nx+1], n=A+B+C+Dd;
+    if (n===1||n===3) return n===1 ? !!(B||C) : !!(!B||!C); // lone high (low) corner: cut it off on its own
+    return n===2 && !!A && !!Dd; };
   // never fold a triangle over: shrink the moves around any cell that would turn inside out
   const area=(a,b,c,xa,ya,xb,yb,xc,yc)=>(xb+DX[b]-xa-DX[a])*(yc+DY[c]-ya-DY[a])-(xc+DX[c]-xa-DX[a])*(yb+DY[b]-ya-DY[a]);
   for (let it=0;it<30;it++){ let bad=false;
     for (let i=0;i<ny-1;i++) for (let jj=0;jj<nx-1;jj++){
       const a=i*nx+jj, b=a+nx, c=a+1, d=b+1;
       if (!(DX[a]||DY[a]||DX[b]||DY[b]||DX[c]||DY[c]||DX[d]||DY[d])) continue;
-      const x0=jj*dx, x1=x0+dx, y0=H-i*dy, y1=y0-dy, lm=0.15*dx*dy; // undistorted areas are +dx*dy
-      if (area(a,b,c,x0,y0,x0,y1,x1,y0)<lm || area(c,b,d,x1,y0,x0,y1,x1,y1)<lm || area(a,b,d,x0,y0,x0,y1,x1,y1)<lm || area(a,d,c,x0,y0,x1,y1,x1,y0)<lm){
+      const x0=jj*dx, x1=x0+dx, y0=H-i*dy, y1=y0-dy, lm=0.002*dx*dy; // undistorted areas are +dx*dy
+      const flip=diagOf(i,jj);
+      if (flip ? (area(a,b,d,x0,y0,x0,y1,x1,y1)<lm || area(a,d,c,x0,y0,x1,y1,x1,y0)<lm)
+               : (area(a,b,c,x0,y0,x0,y1,x1,y0)<lm || area(c,b,d,x1,y0,x0,y1,x1,y1)<lm)){
         bad=true; for (const q of [a,b,c,d]){ if (it<6){ DX[q]*=0.5; DY[q]*=0.5; } else { DX[q]=0; DY[q]=0; } } }
     }
     if (!bad) break; }
   return shell(ny,nx,false,(s,i,jj)=>{ const k=i*nx+jj, x=jj*dx, y=H-i*dy;
       return s ? [x,y,0,0] : [x+DX[k],y+DY[k],Z[k],Z[k]]; },
     removed?(i,jj)=>removed((jj+0.5)*dx,H-(i+0.5)*dy):null, 0,null,false,true,
-    // pick each cell's diagonal so raised points along an edge stay joined by the top face
-    (i,jj)=>{ const a=i*nx+jj, A=HI[a], B=HI[a+nx], C=HI[a+1], Dd=HI[a+nx+1], n=A+B+C+Dd;
-      if (n===1||n===3) return n===1 ? (B||C) : (!B||!C); // lone high (low) corner: cut it off on its own
-      return n===2 && A && Dd; });
+    diagOf); // each cell's diagonal keeps raised points along an edge joined by the top face
 }
 function bBlock(j,res){
   const D=bDims(), base=num('bBase'), rel=num('bRelief'), mir=$('bMirror').checked, m=bMasks[j];
@@ -1626,7 +1643,7 @@ function bUpdate(){
   $('bWarn').textContent=warn.join(' ');
   $('bStats').textContent=tr('Blocks: {0}, each {1} × {2} mm, {3} mm thick · jig {4} × {5} mm',inks,D.W.toFixed(0),D.H.toFixed(0),(num('bBase')+num('bRelief')).toFixed(1),(D.W+2*num('bClr')+2*num('bJigWall')).toFixed(0),(D.H+2*num('bClr')+2*num('bJigWall')).toFixed(0));
   if (view?.blocks){ // coarse preview meshes; downloads use the full detail
-    const pr=Math.max(num('bRes'),0.6), parts=bPal.map((p,j)=>p.paper?null:{m:bBlock(j,pr),c:p.c}).filter(Boolean);
+    const pr=Math.max(num('bRes'),0.5), parts=bPal.map((p,j)=>p.paper?null:{m:bBlock(j,pr),c:p.c}).filter(Boolean);
     parts.push({m:bJig(),c:null,jig:true});
     view.blocks(parts,D,num('bBase'));
   }
@@ -1710,7 +1727,7 @@ import('three').then(async THREE=>{
   const obj=new THREE.Mesh(new THREE.BufferGeometry(),glow), ins=new THREE.Mesh(new THREE.BufferGeometry(),glow);
   for (const o of [obj,ins]){ o.rotation.x=-Math.PI/2; scene.add(o); }
   const bGroup=new THREE.Group(); bGroup.rotation.x=-Math.PI/2; bGroup.visible=false; scene.add(bGroup);
-  const bMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,metalness:0});
+  const bMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,metalness:0,flatShading:true});
   let bKey='';
   let cur=null;
   const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
@@ -1739,9 +1756,11 @@ import('three').then(async THREE=>{
       const total=cols*cell, tall=rows*cell;
       parts.forEach((pt,k)=>{
         const cx=(k%cols+0.5)*cell-total/2, cy=tall/2-(Math.floor(k/cols)+0.5)*cell;
-        const g=toGeo(pt.m), n=pt.m.th.length, col=new Float32Array(n*3), ink=(pt.c||[150,155,165]).map(v=>v/255);
-        for (let i=0;i<n;i++){ const t=pt.m.th[i], c= pt.jig ? [0.55,0.58,0.63] : t>base+0.01 ? ink : t<base-0.01 ? [0.45,0.43,0.41] : [0.85,0.83,0.8];
-          col[i*3]=c[0]; col[i*3+1]=c[1]; col[i*3+2]=c[2]; }
+        // one colour per face (no blending along walls): relief top in ink, its walls a shade darker
+        const g=toGeo(pt.m).toNonIndexed(), th=g.getAttribute('thick').array, n=th.length, col=new Float32Array(n*3), ink=(pt.c||[150,155,165]).map(v=>v/255);
+        for (let f=0;f<n;f+=3){ const hi=Math.max(th[f],th[f+1],th[f+2]), lo=Math.min(th[f],th[f+1],th[f+2]);
+          const c= pt.jig ? [0.55,0.58,0.63] : lo>base+0.01 ? ink : hi>base+0.01 ? ink.map(v=>v*0.78) : lo<0.01 ? [0.7,0.68,0.65] : lo<base-0.01 ? [0.45,0.43,0.41] : [0.85,0.83,0.8];
+          for (let q=f;q<f+3;q++){ col[q*3]=c[0]; col[q*3+1]=c[1]; col[q*3+2]=c[2]; } }
         g.setAttribute('color',new THREE.BufferAttribute(col,3));
         const me=new THREE.Mesh(g,bMat); const w=pt.jig?J:D.W, h=pt.jig?D.H+2*(num('bClr')+num('bJigWall')):D.H;
         me.position.set(cx-w/2,cy-h/2,0); bGroup.add(me);
