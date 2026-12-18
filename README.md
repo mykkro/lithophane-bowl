@@ -9,6 +9,7 @@ Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tap
 - Light-correct tone mapping with a material setting (k), so midtones survive
 - Printable calibration strip (0.6–4.0 mm steps) to find your filament's thinnest and thickest values
 - WebGL preview in daylight or "lamp on"
+- Presets: built-in starting points, save/load in the browser, export/import as a .json file (optionally with the photo)
 - Built-in printing guide (filament, slicer, shape, photo, light)
 - Download a watertight binary STL (mm, Z up)
 

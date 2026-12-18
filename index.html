@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane bowl generator</title>
-<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, saved presets and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -42,8 +42,12 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 .chk{display:flex;gap:18px;flex-wrap:wrap;padding:4px 0}
 .chk label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:36px}
 .chk input{accent-color:var(--acc);width:18px;height:18px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 10px;grid-column:span 2;width:100%}
+#pSave{margin:4px 0}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border-radius:10px;border:0;font:700 16px Figtree,sans-serif;cursor:pointer}
 .primary{background:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
 .ghost{background:none;border:1.5px dashed var(--line);color:var(--ink)}
 .btn:focus-visible,.seg button:focus-visible,.shapes button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
 #warn{color:var(--acc);font-size:14px;font-weight:600;margin:6px 0 0}
@@ -87,6 +91,17 @@ select{font:16px Figtree,sans-serif;background:var(--bg);color:var(--ink);border
 <p class="hint">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base. Before printing, read <a href="#guide">the printing guide</a>.</p>
 </section>
 <aside>
+<fieldset>
+<legend>Presets</legend>
+<div class="row"><label for="preset">Preset</label><select id="preset"></select></div>
+<div class="pgrid"><button type="button" class="btn ghost" id="pLoad">Load</button><button type="button" class="btn ghost" id="pDel">Delete</button></div>
+<div class="row"><label for="pname">Save as</label><input type="text" id="pname" placeholder="Name, e.g. Grandma cylinder" maxlength="60" autocomplete="off"></div>
+<div class="chk"><label><input type="checkbox" id="pPhoto" checked> Include the photo</label></div>
+<button type="button" class="btn primary" id="pSave">Save preset</button>
+<div class="pgrid"><button type="button" class="btn ghost" id="pExport">Export file</button><button type="button" class="btn ghost" id="pImport">Import file</button></div>
+<input type="file" id="pFile" accept=".json,application/json" hidden>
+<p class="note" id="pmsg" role="status">Saved presets stay in this browser. Export a file to keep one or move it to another computer.</p>
+</fieldset>
 <fieldset>
 <legend>Shape</legend>
 <div class="shapes" role="group" aria-label="Shape" id="forms"></div>
@@ -233,7 +248,7 @@ $('forms').addEventListener('click', e => {
 });
 
 /* ---------- image source ---------- */
-let srcCanvas = null;
+let srcCanvas = null, userPhoto = false;
 function sampleMoon() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const x = c.getContext('2d', {willReadFrequently:true});
@@ -258,7 +273,7 @@ function loadFile(f) {
     const c = document.createElement('canvas');
     c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
     c.getContext('2d', {willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
-    URL.revokeObjectURL(url); srcCanvas = c; schedule();
+    URL.revokeObjectURL(url); srcCanvas = c; userPhoto = true; schedule();
   };
   img.onerror = () => { $('warn').textContent = 'That file could not be read as an image.'; };
   img.src = url;
@@ -562,24 +577,110 @@ function update(){
     $('status').textContent=view?'Ready':'Loading 3D…';
   } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('status').textContent='Check settings'; }
 }
-document.querySelector('aside').addEventListener('input', e=>{ if (e.target.id!=='file') schedule(); });
+document.querySelector('aside').addEventListener('input', e=>{ if (!['file','pFile','pname','preset','pPhoto'].includes(e.target.id)) schedule(); });
 
 /* ---------- download ---------- */
 let dlCap=null;
 (async()=>{ try{ if (window.claude?.use) dlCap=await window.claude.use('downloads'); }catch{} })();
-async function saveStl(m,name){
-  const blob=new Blob([stl(m)],{type:'model/stl'});
+async function saveFile(name,blob,msg=$('warn')){
   if (dlCap){
-    try { await dlCap.save({filename:name,data:blob}); $('warn').textContent=''; }
-    catch(e) { $('warn').textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
+    try { await dlCap.save({filename:name,data:blob}); msg.textContent=''; }
+    catch(e) { msg.textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
   } else if (window.claude) {
-    $('warn').textContent='Download is not available in this view. Open the page in claude.ai in a browser.';
+    msg.textContent='Download is not available in this view. Open the page in claude.ai in a browser.';
   } else {
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
 }
+const saveStl=(m,name)=>saveFile(name,new Blob([stl(m)],{type:'model/stl'}));
 $('dl').addEventListener('click', ()=>{ if (mesh) saveStl(mesh,`lithophane-${$('form').value}.stl`); });
 $('strip').addEventListener('click', ()=>saveStl(buildStrip(),'lithophane-calibration-strip.stl'));
+
+/* ---------- presets ---------- */
+const CHOICES=['form','shape','side','tone','auto','invert'];
+const SETTINGS=[...Object.values(GROUPS).flat().map(r=>r[0]), ...CHOICES];
+const getVal=id=>{const e=$(id); return e.type==='checkbox'?e.checked:e.type==='range'?parseFloat(e.value):e.value;};
+const snapshot=()=>Object.fromEntries(SETTINGS.map(id=>[id,getVal(id)]));
+const DEFAULTS=snapshot();
+const BUILTIN={
+  'Moon bowl (default)':{},
+  'Portrait cylinder':{form:'cyl',dia:90,height:120,width:95,vpos:0,shape:'ellipse',feather:0.1,contrast:1.4},
+  'Portrait cup':{form:'cone',open:100,base:70,height:120,width:90,vpos:0.05,feather:0.1,contrast:1.4},
+  'Vase, picture on the belly':{form:'vase',vpos:-0.3,width:70,feather:0.12},
+  'Picture frame':{form:'flat',fw:120,border:6,shape:'rect',feather:0.02,contrast:1.3},
+  'Linear tone, hard look':{tone:'linear',contrast:1.1}
+};
+const PKEY='lithophane-presets-v1';
+const loadStore=()=>{ try{ return JSON.parse(localStorage.getItem(PKEY)||'{}'); }catch{ return {}; } };
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function fillPresets(sel){
+  const mine=Object.keys(loadStore()).sort((a,b)=>a.localeCompare(b));
+  $('preset').innerHTML=`<optgroup label="Built-in">${Object.keys(BUILTIN).map(n=>`<option value="b:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`+
+    (mine.length?`<optgroup label="Saved in this browser">${mine.map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'');
+  if (sel) $('preset').value=sel;
+  $('pDel').disabled=!$('preset').value.startsWith('s:');
+}
+function applySettings(vals){
+  for (const id of SETTINGS){
+    if (!(id in vals)) continue;
+    const e=$(id), v=vals[id];
+    if (e.type==='checkbox') e.checked=!!v; else e.value=v;
+  }
+  applyForm(); lastForm=''; schedule();
+}
+function loadPhoto(url){
+  return new Promise(res=>{ const img=new Image(); img.onload=()=>{
+    const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0); srcCanvas=c; userPhoto=true; res(true); };
+    img.onerror=()=>res(false); img.src=url; });
+}
+async function applyPreset(pr){
+  if (pr.photo) await loadPhoto(pr.photo);
+  applySettings({...DEFAULTS,...pr.settings});
+}
+const makePreset=withPhoto=>({app:'lithophane-lamp',version:1,settings:snapshot(),
+  photo: withPhoto&&userPhoto ? srcCanvas.toDataURL('image/jpeg',0.88) : undefined});
+const pmsg=t=>{ $('pmsg').textContent=t; };
+$('preset').addEventListener('change',()=>{ $('pDel').disabled=!$('preset').value.startsWith('s:'); });
+$('pLoad').addEventListener('click',async()=>{
+  const v=$('preset').value, name=v.slice(2);
+  if (v.startsWith('b:')){ applySettings({...DEFAULTS,...BUILTIN[name]}); pmsg(`Loaded “${name}”. Your photo stays.`); }
+  else { const pr=loadStore()[name]; if (!pr) return pmsg('That preset is gone.'); await applyPreset(pr); pmsg(`Loaded “${name}”${pr.photo?' with its photo':''}.`); }
+});
+$('pDel').addEventListener('click',()=>{
+  const v=$('preset').value; if (!v.startsWith('s:')) return;
+  const st=loadStore(); delete st[v.slice(2)];
+  try{ localStorage.setItem(PKEY,JSON.stringify(st)); }catch{}
+  fillPresets(); pmsg(`Deleted “${v.slice(2)}”.`);
+});
+$('pSave').addEventListener('click',()=>{
+  const name=$('pname').value.trim() || `Preset ${new Date().toLocaleString()}`;
+  const st=loadStore(); let pr=makePreset($('pPhoto').checked), note='';
+  st[name]=pr;
+  try{ localStorage.setItem(PKEY,JSON.stringify(st)); }
+  catch{
+    if (pr.photo){ delete pr.photo; st[name]=pr; note=' The photo did not fit in browser storage, so it was left out; use Export file to keep it.'; }
+    try{ localStorage.setItem(PKEY,JSON.stringify(st)); }catch{ return pmsg('This browser will not store presets here. Use Export file instead.'); }
+  }
+  fillPresets('s:'+name); pmsg(`Saved “${name}”.${note}`);
+});
+$('pExport').addEventListener('click',()=>{
+  const name=($('pname').value.trim()||'lithophane-preset').replace(/[^\w\- ]+/g,'').trim()||'lithophane-preset';
+  saveFile(`${name}.json`,new Blob([JSON.stringify(makePreset($('pPhoto').checked))],{type:'application/json'}),$('pmsg'));
+});
+$('pImport').addEventListener('click',()=>$('pFile').click());
+$('pFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if (!f) return;
+  try{
+    const pr=JSON.parse(await f.text());
+    if (!pr || typeof pr.settings!=='object') throw 0;
+    if (pr.photo && !/^data:image\/(jpeg|png|webp);base64,/.test(pr.photo)) delete pr.photo;
+    await applyPreset(pr);
+    $('pname').value=f.name.replace(/\.json$/i,'');
+    pmsg(`Loaded “${f.name}”. Click Save preset to keep it in this browser.`);
+  }catch{ pmsg('That file is not a lithophane preset.'); }
+});
+fillPresets();
 
 /* ---------- 3D view ---------- */
 let lamp=true;
