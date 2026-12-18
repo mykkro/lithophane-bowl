@@ -127,7 +127,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <fieldset><legend>Two-part print</legend>
 <div class="chk"><label><input type="checkbox" id="two"> Body with a window + white picture insert</label></div>
 <div id="twoOpts" hidden>
-<p class="note">Print the body in any coloured PLA and the insert in white PLA. The insert sits on the outside of the window and is glued on; its picture relief is on the back.</p>
+<p class="note">Print the body in any coloured PLA and the insert in white PLA. The insert sits on the outside of the window and is glued on; its picture relief is on the back. The window is oval or rectangular, following the Outline setting.</p>
 <div id="gTwo"></div>
 <div class="row"><label for="bodyCol">Body colour</label><input type="color" id="bodyCol" value="#2f5d7c"></div>
 <div class="chk"><label><input type="checkbox" id="explode" checked> Show the insert pulled out</label></div>
@@ -184,7 +184,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Print both standing up</b>, as exported. The insert has the same overhangs as the body wall; give it a 5–8 mm brim along its lower edge.</li>
 <li><b>Check the fit</b>: the locating rim on the back drops into the window with the fit clearance on each side (0.25 mm default). If it is tight, raise it to 0.35–0.4 mm.</li>
 <li><b>Glue it on from outside</b> with a thin bead of glue on the lip only (super glue gel or clear contact adhesive), never over the picture area.</li>
-<li><b>The window is rectangular</b> and follows the curve of the shape. With the oval outline the picture fades to dark inside it.</li>
+<li><b>The window follows the Outline setting</b>: Oval vignette gives an oval window and an oval medallion, Rectangle a rectangular one. Both follow the curve of the shape.</li>
 <li><b>Smaller picture, easier print</b>: on a bowl or vase a narrower picture (Width 50–70°) gives a flatter, easier insert.</li>
 </ul></section>
 <section><h3>Photo</h3><ul>
@@ -414,16 +414,18 @@ function resample(c,n){
 // sideways (wrapping round for revolved shapes). Cells for which removed() is true are cut
 // out; every edge between a kept cell and a cut (or missing) cell gets a wall, so the
 // result is always closed. skipBottom leaves the last row open for a floor added by extra().
-function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom){
+function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom,holeWalls=true){
   const nV=2*nR*nC+(extraV||0), pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
   const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
   for (let s=0;s<2;s++) for (let i=0;i<nR;i++) for (let j=0;j<nC;j++){ const q=P(s,i,j); put(q[0],q[1],q[2],q[3]); }
   const nCC=wrap?nC:nC-1, wj=j=>((j%nC)+nC)%nC;
   const O=(i,j)=>i*nC+(wrap?wj(j):j), I=(i,j)=>nR*nC+O(i,j);
-  const gone=(i,j)=>{ if (i<0||i>=nR-1) return true; if (wrap) j=wj(j); else if (j<0||j>=nCC) return true; return removed?removed(i,j):false; };
+  const outside=(i,j)=>i<0||i>=nR-1||(!wrap&&(j<0||j>=nCC));
+  const cut=(i,j)=>!outside(i,j)&&!!removed&&removed(i,wrap?wj(j):j);
+  const gone=(i,j)=>outside(i,j)||(holeWalls&&cut(i,j)); // an edge next to a gone cell gets a wall
   const idx=[], tri=(a,b,c)=>{idx.push(a,b,c);};
   for (let i=0;i<nR-1;i++) for (let j=0;j<nCC;j++){
-    if (gone(i,j)) continue;
+    if (cut(i,j)) continue;
     const a=O(i,j),b=O(i+1,j),c=O(i,j+1),d=O(i+1,j+1), e=I(i,j),f=I(i+1,j),g=I(i,j+1),h=I(i+1,j+1);
     tri(a,b,c); tri(c,b,d); tri(e,g,f); tri(g,h,f);
     if (gone(i,j-1)){ tri(a,e,b); tri(b,e,f); }
@@ -440,6 +442,60 @@ function plate(w,h,res,Tf,out,F){
   return shell(nz,nx,false,(s,i,j)=>{
     const x=-w/2+w*j/(nx-1), z=h-h*i/(nz-1), t=Tf(x,z);
     return [x, s ? (out?0:-F+t) : (out?-t:-F), z, t];
+  });
+}
+
+/* ---------- two-part: oval window ---------- */
+function merge(A,B){
+  const nA=A.pos.length/3, pos=new Float32Array(A.pos.length+B.pos.length), th=new Float32Array(A.th.length+B.th.length), idx=new Uint32Array(A.idx.length+B.idx.length);
+  pos.set(A.pos); pos.set(B.pos,A.pos.length); th.set(A.th); th.set(B.th,A.th.length);
+  idx.set(A.idx); for (let k=0;k<B.idx.length;k++) idx[A.idx.length+k]=B.idx[k]+nA;
+  return {pos,th,idx,nTri:idx.length/3};
+}
+// The grid has a rectangular hole (rows i0..i1, columns j0..j1). This fills the space between
+// that rectangle and the oval window (centre ac,Sc, half-sizes heA,heS) with a ring of cells:
+// each rectangle-edge vertex is joined straight to the oval point in its direction, so the
+// ring meets the grid exactly and the oval edge is smooth. Row 0 of the ring is the oval;
+// its wall is the window's side.
+function ovalRing(w,mainP,colA,rowS,pt,wj,res,scale){
+  const B=[];
+  for (let i=w.i1;i>w.i0;i--) B.push([i,w.j1]);
+  for (let j=w.j1;j>w.j0;j--) B.push([w.i0,j]);
+  for (let i=w.i0;i<w.i1;i++) B.push([i,w.j0]);
+  for (let j=w.j0;j<w.j1;j++) B.push([w.i1,j]);
+  const E=B.map(([i,j])=>{
+    const a=colA(j), S=rowS(i), u=(a-w.ac)/w.heA, v=(S-w.Sc)/w.heS, l=Math.hypot(u,v)||1;
+    const ea=w.ac+w.heA*u/l, eS=w.Sc+w.heS*v/l;
+    return {a,S,ea,eS,d:Math.hypot((a-ea)*scale(S),S-eS)};
+  });
+  const M=Math.max(2,Math.round(Math.max(...E.map(e=>e.d))/res));
+  return shell(M+1,B.length,true,(s,m,k)=>{
+    if (m===M){ const [i,j]=B[k]; return mainP(s,i,wj(j)); }
+    const e=E[k], t=m/M, q=pt(s,e.ea+(e.a-e.ea)*t,e.eS+(e.S-e.eS)*t);
+    return [q[0],q[1],q[2],OPAQUE];
+  },null,0,null,true);
+}
+// Oval medallion: a square grid bent into a disc (rows still run downward, columns sideways),
+// scaled to the window oval plus the lip. Same depth rules as the rectangular insert.
+function buildInsertOval(o){
+  const g=0.1, f=-(g+o.lipT), sc=o.scale(o.Sc);
+  const RAmm=o.heA*sc+o.lipW, RS=o.heS+o.lipW, RA=RAmm/sc;
+  const n=Math.max(16,Math.round(2*Math.max(RAmm,RS)/o.res)+1), h=2*Math.max(RAmm,RS)/(n-1);
+  const inset=o.clr+1.8*h, key=Math.min(1.5,o.wall-0.5);
+  return shell(n,n,false,(s,i,j)=>{
+    const x=-1+2*j/(n-1), y=-1+2*i/(n-1);
+    const a=o.ac+RA*x*Math.sqrt(1-y*y/2), S=o.Sc+RS*y*Math.sqrt(1-x*x/2), r=o.scale(S);
+    const du=(a-o.ac)/o.heA, dv=(S-o.Sc)/o.heS, rho=Math.hypot(du,dv);
+    // distance (mm) from the window's oval edge, inside positive
+    const grad=rho>1e-9?Math.hypot(du/o.heA/r,dv/o.heS)/rho:1;
+    const edge=(rho>1e-9?(1-rho)/grad:Math.min(o.heA*r,o.heS))-inset;
+    let b=-g;
+    if (edge>=0){
+      b=f+o.pic(du/2+0.5,dv/2+0.5);
+      if (edge<1.5) b=Math.max(b,key);
+    }
+    const q=o.pt(a,S,s?b:f);
+    return [q[0],q[1],q[2],edge>=0?b-f:OPAQUE];
   });
 }
 
@@ -507,12 +563,16 @@ function buildRevolved(p){
   let win=null, removed=null;
   if (two){
     if (p.width>300) throw new Error('For a two-part print keep the picture narrower than 300°.');
-    const j0=Math.round((-W/2+Math.PI/2)/(2*Math.PI)*nT), j1=Math.round((W/2+Math.PI/2)/(2*Math.PI)*nT);
-    let i0=0,i1=0,b0=1e9,b1=1e9;
-    O.forEach((q,i)=>{ const d0=Math.abs(q.S-(Sc-Hs/2)), d1=Math.abs(q.S-(Sc+Hs/2)); if(d0<b0){b0=d0;i0=i;} if(d1<b1){b1=d1;i1=i;} });
-    win={a0:theta(j0),a1:theta(j1),S0:O[i0].S,S1:O[i1].S};
-    if (win.S0-p.lipW-1<Sa || win.S1+p.lipW+1>Sb) throw new Error('The window and its lip run into the rim or base. Make the picture smaller or move it.');
-    removed=(i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1;
+    const oval=p.shape==='ellipse', ac=-Math.PI/2, heA=W/2, heS=Hs/2, mg=oval?Math.max(3*p.res,2):0;
+    if (Sc-heS-p.lipW-1<Sa || Sc+heS+p.lipW+1>Sb) throw new Error('The window and its lip run into the rim or base. Make the picture smaller or move it.');
+    const ja=(ac-heA-mg/rc+Math.PI)/(2*Math.PI)*nT, jb=(ac+heA+mg/rc+Math.PI)/(2*Math.PI)*nT;
+    const j0=oval?Math.floor(ja):Math.round(ja), j1=oval?Math.ceil(jb):Math.round(jb);
+    let i0=0,i1=nR-1,b0=1e9,b1=1e9;
+    if (oval){ O.forEach((q,i)=>{ if (q.S<=Sc-heS-mg) i0=i; }); for (let i=nR-1;i>=0;i--) if (O[i].S>=Sc+heS+mg) i1=i; }
+    else O.forEach((q,i)=>{ const d0=Math.abs(q.S-(Sc-heS)), d1=Math.abs(q.S-(Sc+heS)); if(d0<b0){b0=d0;i0=i;} if(d1<b1){b1=d1;i1=i;} });
+    if (i0<1 || i1>nR-2) throw new Error('The window is too close to the rim or base.');
+    win={i0,i1,j0,j1,oval,ac,Sc,heA,heS,a0:theta(j0),a1:theta(j1),S0:O[i0].S,S1:O[i1].S};
+    removed=(i,j)=>i>=i0&&i<i1&&(((j-j0)%nT)+nT)%nT<j1-j0;
   } else if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push('The picture is cut by the rim or base; lower the width or move it.');
   if (!two && p.width>=356) warn.push('The picture wraps all the way round.');
 
@@ -525,7 +585,7 @@ function buildRevolved(p){
   if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error('The cable hole is wider than the floor.');
 
   const thick=(t,S)=>{ let d=t+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return T(d/W+0.5,(S-Sc)/Hs+0.5); };
-  const body=shell(nR,nT,true,(s,i,j)=>{
+  const P=(s,i,j)=>{
     const t=theta(j), c=s?I[i]:O[i];
     let Tv=tb, d=0;
     if (!two){
@@ -535,7 +595,8 @@ function buildRevolved(p){
     }
     const r=c.r+d*c.nr, z=c.z+d*c.nz;
     return [r*Math.cos(t),r*Math.sin(t),z,two?OPAQUE:Tv];
-  }, removed, hasHole?2*nT:2, (put,tri,Oi,Ii)=>{
+  };
+  let body=shell(nR,nT,true,P, removed, hasHole?2*nT:2, (put,tri,Oi,Ii)=>{
     const L=nR-1, ft=two?OPAQUE:zf;
     let cB,cT,rB,rT;
     if (hasHole){
@@ -549,16 +610,19 @@ function buildRevolved(p){
         tri(bj,hb,bj1); tri(bj1,hb,hb1); tri(fj,fj1,ht); tri(fj1,ht1,ht); tri(hb,ht,hb1); tri(hb1,ht,ht1);
       } else { tri(bj,cB,bj1); tri(fj,fj1,cT); }
     }
-  }, true);
+  }, true, !win?.oval);
+  if (win?.oval) body=merge(body, ovalRing(win,P,theta,i=>O[i].S,
+    (s,a,S)=>{ const c=s?at(innerC,mapS(S)):at(O,S); return [c.r*Math.cos(a),c.r*Math.sin(a),c.z]; },
+    j=>((j%nT)+nT)%nT, p.res, S=>at(O,S).r));
   const relief=!two&&p.side==='out'?Math.max(0,p.tmax-tb):0;
   const out={...body,warn,cy:H/2,size:Math.max(H,2*rmax),
     label:`Ø ${(2*rmax+2*relief).toFixed(0)} × ${H.toFixed(0)} mm high · opening Ø ${(2*O[0].r).toFixed(0)}`};
   if (two){
-    out.insert=buildInsert({...win,lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
+    const io={...win,lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
       scale:S=>at(raw,S).r,
       pt:(a,S,d)=>{ const q=at(raw,S), r=q.r-d*q.nr; return [r*Math.cos(a),r*Math.sin(a),q.z-d*q.nz]; },
-      pic:T});
-    if (p.shape==='ellipse') warn.push('The window is rectangular; the oval outline fades the picture inside it.');
+      pic:T};
+    out.insert=win.oval?buildInsertOval(io):buildInsert(io);
   }
   return out;
 }
@@ -575,11 +639,17 @@ function buildFlat(p){
   }
   if (b<p.lipW+2) throw new Error(`For a two-part frame the border must be at least ${(p.lipW+2).toFixed(1)} mm (insert lip + 2 mm).`);
   const tb=p.tbase, nx=Math.max(8,Math.round(fw/p.res)+1), nz=Math.max(8,Math.round(Hp/p.res)+1);
-  const j0=Math.round(b/fw*(nx-1)), j1=nx-1-j0, i0=Math.round(b/Hp*(nz-1)), i1=nz-1-i0;
+  const oval=p.shape==='ellipse', mg=oval?Math.min(Math.max(3*p.res,2),b-1):0;
   const X=j=>-fw/2+fw*j/(nx-1), Sz=i=>Hp*i/(nz-1);
-  const body=shell(nz,nx,false,(s,i,j)=>[X(j), s?tb:0, Hp-Sz(i), OPAQUE], (i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1);
-  const insert=buildInsert({a0:X(j0),a1:X(j1),S0:Sz(i0),S1:Sz(i1),lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
-    scale:()=>1, pt:(a,S,d)=>[a,d,Hp-S], pic:T});
+  const fl=oval?Math.floor:Math.round, ce=oval?Math.ceil:Math.round;
+  const j0=fl((b-mg)/fw*(nx-1)), j1=ce((fw-b+mg)/fw*(nx-1)), i0=fl((b-mg)/Hp*(nz-1)), i1=ce((Hp-b+mg)/Hp*(nz-1));
+  const win={i0,i1,j0,j1,ac:0,Sc:Hp/2,heA:wi/2,heS:hi/2};
+  const P=(s,i,j)=>[X(j), s?tb:0, Hp-Sz(i), OPAQUE];
+  let body=shell(nz,nx,false,P,(i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1,0,null,false,!oval);
+  if (oval) body=merge(body, ovalRing(win,P,X,Sz,(s,a,S)=>[a,s?tb:0,Hp-S],j=>j,p.res,()=>1));
+  const io={...win,a0:X(j0),a1:X(j1),S0:Sz(i0),S1:Sz(i1),lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
+    scale:()=>1, pt:(a,S,d)=>[a,d,Hp-S], pic:T};
+  const insert=oval?buildInsertOval(io):buildInsert(io);
   return {...body,insert,warn,cy:Hp/2,size:Math.max(fw,Hp),label:lbl(tb)};
 }
 // 18 steps from 0.6 to 4.0 mm (0.2 mm apart), thin end on the left, in a 4.6 mm frame.
