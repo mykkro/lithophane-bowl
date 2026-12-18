@@ -25,6 +25,7 @@ A second mode ("Print blocks" switch at the top) turns a picture with a few colo
 - Mirrored relief, corner notch + jig key for registration, engraved layer number
 - Simulated print preview and 3D preview of all blocks and the jig
 - One watertight STL per block, plus the jig
+- Relief test strip: the same test pattern (solid patch with gaps, thin lines, dots) at 1, 1.5, 2, 2.5, 3 and 4 mm relief, to pick the relief height
 
 ## Printing
 

@@ -180,6 +180,8 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <div id="gBPlate"></div>
 <div class="chk"><label><input type="checkbox" id="bSquare" checked> <span>Square blocks</span></label><label><input type="checkbox" id="bMirror" checked> <span>Mirror for printing</span></label></div>
 <div class="chk"><label><input type="checkbox" id="bNotch" checked> <span>Corner notch and jig key</span></label><label><input type="checkbox" id="bLabel" checked> <span>Engrave layer number</span></label></div>
+<button type="button" class="btn ghost" id="bStripBtn" style="margin-top:8px">Download relief test strip</button>
+<p class="note">Six small test blocks in one strip, with relief from 1 to 4 mm. Ink and print it once to pick the Relief height for your ink and paper. See <a href="#guide">the block printing guide</a>.</p>
 </fieldset>
 <fieldset>
 <legend>Registration jig</legend>
@@ -277,6 +279,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Print flat, relief up,</b> in PLA or PETG: 0.2 mm layers, 3–4 walls and 20 % infill are plenty.</li>
 <li><b>Turn on ironing</b> for top surfaces: a smooth face takes ink evenly.</li>
 <li><b>Relief 2–3 mm</b> keeps the low areas clean of ink.</li>
+<li><b>Test strip first:</b> print the relief test strip (1, 1.5, 2, 2.5, 3 and 4 mm; the height is engraved under each section), ink it the way you will ink the blocks and print it. Pick the lowest height where the gaps in the solid patch stay white and the base never touches the paper; higher relief gives cleaner prints but thin lines and dots wobble more. Thin lines are 0.4–1.6 mm, dots 0.6–2.5 mm: what fails on the strip will fail in the picture.</li>
 <li><b>The layer number</b> is engraved in the bottom margin and reads from above.</li>
 </ul></section>
 <section><h3>Inking</h3><ul>
@@ -379,6 +382,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Tiskněte naplocho, reliéfem nahoru,</b> z PLA nebo PETG: vrstvy 0,2 mm, 3–4 perimetry a 20 % výplně stačí.</li>
 <li><b>Zapněte žehlení</b> horních ploch: hladký povrch bere barvu rovnoměrně.</li>
 <li><b>Reliéf 2–3 mm</b> udrží nižší místa bez barvy.</li>
+<li><b>Nejdřív zkušební pásek:</b> vytiskněte zkušební pásek reliéfu (1; 1,5; 2; 2,5; 3 a 4 mm; výška je vyrytá pod každým dílem), natřete ho barvou stejně jako štočky a otiskněte. Zvolte nejnižší výšku, při které mezery v plné ploše zůstanou bílé a podložka se papíru nedotkne; vyšší reliéf tiskne čistěji, ale tenké čáry a tečky se víc kývají. Tenké čáry mají 0,4–1,6 mm, tečky 0,6–2,5 mm: co selže na pásku, selže i v obrázku.</li>
 <li><b>Číslo vrstvy</b> je vyryté v dolním okraji a čte se shora.</li>
 </ul></section>
 <section><h3>Nanášení barvy</h3><ul>
@@ -406,6 +410,8 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 const $ = id => document.getElementById(id);
 /* ---------- language (English text is the key; Czech below) ---------- */
 const CS = {
+"Download relief test strip": "Stáhnout zkušební pásek reliéfu",
+"Six small test blocks in one strip, with relief from 1 to 4 mm. Ink and print it once to pick the Relief height for your ink and paper. See \u003ca href=\"#guide\">the block printing guide\u003c/a>.": "Šest malých zkušebních štočků v jednom pásku, s reliéfem od 1 do 4 mm. Jednou ho natřete a otiskněte a podle něj zvolte Výšku reliéfu pro svou barvu a papír. Viz \u003ca href=\"#guide\">průvodce tiskem štočky\u003c/a>.",
 "Lamp": "Lampa",
 "Print blocks": "Tiskové štočky",
 "Mode": "Režim",
@@ -1463,36 +1469,27 @@ function digitMask(t){ // small bitmap of the layer number for engraving
   const d=x.getImageData(0,0,64,64).data, m=new Uint8Array(64*64); for (let i=0;i<m.length;i++) m[i]=d[i*4]>128?1:0;
   return DIGITS[t]=m;
 }
-function bBlock(j,res){
-  const D=bDims(), base=num('bBase'), rel=num('bRelief'), mir=$('bMirror').checked, m=bMasks[j];
-  const nx=Math.max(8,Math.round(D.W/res)+1), ny=Math.max(8,Math.round(D.H/res)+1), dx=D.W/(nx-1), dy=D.H/(ny-1);
-  const order=bPal.slice(0,j+1).filter(p=>!p.paper).length;
-  const lbl=$('bLabel').checked && D.mg>=4 ? digitMask(String(order)) : null, ls=Math.min(D.mg-1.5,8);
-  const notch=$('bNotch').checked ? D.notch+res : 0; // cut a little over the key size
-  // field: mask level minus 0.5 inside the picture (NaN outside), height per grid point
-  const N=nx*ny, F=new Float32Array(N), Z=new Float32Array(N), DX=new Float32Array(N), DY=new Float32Array(N);
+// Flat block with raised relief, Z up, x 0..W, y 0..H. field(x,y): > 0 on the relief, < 0 off it,
+// NaN where there is no relief; its 0 line is the relief's outline. top(x,y): height of the relief,
+// low(x,y): height elsewhere. Grid points at the outline are moved onto it, so edges come out smooth.
+function reliefMesh(W,H,res,field,top,low,removed){
+  const nx=Math.max(8,Math.round(W/res)+1), ny=Math.max(8,Math.round(H/res)+1), dx=W/(nx-1), dy=H/(ny-1);
+  const N=nx*ny, F=new Float32Array(N), Z=new Float32Array(N), DX=new Float32Array(N), DY=new Float32Array(N), HI=new Uint8Array(N);
   for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){
-    const k=i*nx+jj, x=jj*dx, y=D.H-i*dy;
-    let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih; if (mir) u=1-u;
-    F[k]=NaN; Z[k]=base;
-    if (u>=0&&u<=1&&v>=0&&v<=1){ F[k]=bMaskAt(m,u,v)-0.5; Z[k]=F[k]>=0?base+rel:base; }
-    else if (lbl){ // number in the bottom-right margin corner, read from above
-      const lx=(x-(D.W-0.75-ls))/ls, ly=1-(y-0.75)/ls;
-      if (lx>=0&&lx<1&&ly>=0&&ly<1 && lbl[Math.floor(ly*64)*64+Math.floor(lx*64)]) Z[k]=base-0.6;
-    }
+    const k=i*nx+jj, x=jj*dx, y=H-i*dy, f=field(x,y);
+    F[k]=f; HI[k]=f>=0?1:0; Z[k]=f>=0?top(x,y):low(x,y);
   }
   // move each raised point at the relief's edge onto the smooth edge line (Newton steps along
   // the field's slope to where it crosses 0), so the printing face gets smooth outlines
-  const fAt=(x,y)=>{ let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih; if (mir) u=1-u; return bMaskAt(m,u,v)-0.5; };
   const nb=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]], lim=0.9*Math.min(dx,dy), h=0.02;
-  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){ const k=i*nx+jj; if (!(F[k]>=0)) continue;
+  for (let i=0;i<ny;i++) for (let jj=0;jj<nx;jj++){ const k=i*nx+jj; if (!HI[k]) continue;
     let edge=false;
     for (const [di,dj] of nb){ const ii=i+di, j2=jj+dj; if (ii>=0&&j2>=0&&ii<ny&&j2<nx&&F[ii*nx+j2]<0){ edge=true; break; } } // also diagonal neighbours
     if (!edge) continue;
-    const x0=jj*dx, y0=D.H-i*dy; let x=x0, y=y0;
+    const x0=jj*dx, y0=H-i*dy; let x=x0, y=y0;
     for (let it=0;it<4;it++){
-      const f=fAt(x,y), gx=(fAt(x+h,y)-fAt(x-h,y))/(2*h), gy=(fAt(x,y+h)-fAt(x,y-h))/(2*h), g2=gx*gx+gy*gy;
-      if (g2<1e-6) break;
+      const f=field(x,y), gx=(field(x+h,y)-field(x-h,y))/(2*h), gy=(field(x,y+h)-field(x,y-h))/(2*h), g2=gx*gx+gy*gy;
+      if (!(g2>1e-6)) break;
       x-=f*gx/g2; y-=f*gy/g2;
       const L=Math.hypot(x-x0,y-y0); if (L>lim){ x=x0+(x-x0)*lim/L; y=y0+(y-y0)*lim/L; }
     }
@@ -1503,18 +1500,63 @@ function bBlock(j,res){
     for (let i=0;i<ny-1;i++) for (let jj=0;jj<nx-1;jj++){
       const a=i*nx+jj, b=a+nx, c=a+1, d=b+1;
       if (!(DX[a]||DY[a]||DX[b]||DY[b]||DX[c]||DY[c]||DX[d]||DY[d])) continue;
-      const x0=jj*dx, x1=x0+dx, y0=D.H-i*dy, y1=y0-dy, lim=0.15*dx*dy; // undistorted areas are +dx*dy
-      if (area(a,b,c,x0,y0,x0,y1,x1,y0)<lim || area(c,b,d,x1,y0,x0,y1,x1,y1)<lim || area(a,b,d,x0,y0,x0,y1,x1,y1)<lim || area(a,d,c,x0,y0,x1,y1,x1,y0)<lim){
+      const x0=jj*dx, x1=x0+dx, y0=H-i*dy, y1=y0-dy, lm=0.15*dx*dy; // undistorted areas are +dx*dy
+      if (area(a,b,c,x0,y0,x0,y1,x1,y0)<lm || area(c,b,d,x1,y0,x0,y1,x1,y1)<lm || area(a,b,d,x0,y0,x0,y1,x1,y1)<lm || area(a,d,c,x0,y0,x1,y1,x1,y0)<lm){
         bad=true; for (const q of [a,b,c,d]){ if (it<6){ DX[q]*=0.5; DY[q]*=0.5; } else { DX[q]=0; DY[q]=0; } } }
     }
     if (!bad) break; }
-  return shell(ny,nx,false,(s,i,jj)=>{ const k=i*nx+jj, x=jj*dx, y=D.H-i*dy;
+  return shell(ny,nx,false,(s,i,jj)=>{ const k=i*nx+jj, x=jj*dx, y=H-i*dy;
       return s ? [x,y,0,0] : [x+DX[k],y+DY[k],Z[k],Z[k]]; },
-    notch?(i,jj)=>(jj+0.5)*dx<notch && D.H-(i+0.5)*dy>D.H-notch:null, 0,null,false,true,
+    removed?(i,jj)=>removed((jj+0.5)*dx,H-(i+0.5)*dy):null, 0,null,false,true,
     // pick each cell's diagonal so raised points along an edge stay joined by the top face
-    (i,jj)=>{ const a=i*nx+jj, hi=q=>Z[q]>base+0.01, A=hi(a), B=hi(a+nx), C=hi(a+1), Dd=hi(a+nx+1), n=A+B+C+Dd;
+    (i,jj)=>{ const a=i*nx+jj, A=HI[a], B=HI[a+nx], C=HI[a+1], Dd=HI[a+nx+1], n=A+B+C+Dd;
       if (n===1||n===3) return n===1 ? (B||C) : (!B||!C); // lone high (low) corner: cut it off on its own
       return n===2 && A && Dd; });
+}
+function bBlock(j,res){
+  const D=bDims(), base=num('bBase'), rel=num('bRelief'), mir=$('bMirror').checked, m=bMasks[j];
+  const order=bPal.slice(0,j+1).filter(p=>!p.paper).length;
+  const lbl=$('bLabel').checked && D.mg>=4 ? digitMask(String(order)) : null, ls=Math.min(D.mg-1.5,8);
+  const notch=$('bNotch').checked ? D.notch+res : 0; // cut a little over the key size
+  return reliefMesh(D.W,D.H,res,
+    (x,y)=>{ let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih; if (mir) u=1-u;
+      return u>=0&&u<=1&&v>=0&&v<=1 ? bMaskAt(m,u,v)-0.5 : NaN; },
+    ()=>base+rel,
+    (x,y)=>{ if (lbl){ // number in the bottom-right margin corner, read from above
+        const lx=(x-(D.W-0.75-ls))/ls, ly=1-(y-0.75)/ls;
+        if (lx>=0&&lx<1&&ly>=0&&ly<1 && lbl[Math.floor(ly*64)*64+Math.floor(lx*64)]) return base-0.6; }
+      return base; },
+    notch?(x,y)=>x<notch && y>D.H-notch:null);
+}
+// Test strip: the same test pattern at several relief heights, each section labelled with its
+// height. Ink it and print it to see which height keeps the gaps clean and the fine lines firm.
+const STRIP_H=[1,1.5,2,2.5,3,4];
+function textMask(t){ // 160 × 64 bitmap of a short text
+  const c=document.createElement('canvas'); c.width=160; c.height=64; const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#000'; x.fillRect(0,0,160,64); x.fillStyle='#fff'; x.font='bold 54px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,80,36);
+  const d=x.getImageData(0,0,160,64).data, m=new Uint8Array(160*64); for (let i=0;i<m.length;i++) m[i]=d[i*4]>128?1:0;
+  return m;
+}
+function bStrip(res=0.2){
+  const base=Math.max(2,num('bBase')), mg=3, sw=22, gap=3, n=STRIP_H.length, W=2*mg+n*sw+(n-1)*gap, H=40;
+  const labels=STRIP_H.map(v=>textMask(lang==='cs'?String(v).replace('.',','):String(v)));
+  const box=(x,y,x0,y0,x1,y1)=>{ const qx=Math.max(x0-x,x-x1), qy=Math.max(y0-y,y-y1); return qx>0&&qy>0?Math.hypot(qx,qy):Math.max(qx,qy); }; // signed distance
+  // pattern in section coordinates (0..sw, 0..H): solid patch with knocked-out gaps, lines, dots
+  const sdf=(x,y)=>{
+    let d=box(x,y,2,27,20,36); // solid patch: tests how the ink fills it
+    for (const [cx,w] of [[6,0.4],[10,0.6],[14.5,1]]) d=Math.max(d,-box(x,y,cx-w/2,29,cx+w/2,37)); // gaps in the patch
+    let cx=2.5; for (const w of [0.4,0.6,0.8,1.2,1.6]){ d=Math.min(d,box(x,y,cx,14,cx+w,24)); cx+=w+2.6; } // thin lines
+    let ox=3; for (const r of [0.3,0.5,0.75,1.25]){ d=Math.min(d,Math.hypot(x-ox-r,y-9.5)-r); ox+=2*r+2.2; } // dots
+    return d;
+  };
+  const sec=x=>{ const t=x-mg, k=Math.floor(t/(sw+gap)), u=t-k*(sw+gap); return k>=0&&k<n&&u>=0&&u<=sw?[k,u]:null; };
+  return {m:reliefMesh(W,H,res,
+    (x,y)=>{ const s=sec(x); return s ? -sdf(s[1],y) : NaN; },
+    x=>base+STRIP_H[sec(x)?.[0]??0],
+    (x,y)=>{ const s=sec(x); if (!s) return base; // height engraved under each section
+      const lx=(s[1]-4)/14, ly=1-(y-1)/5.6;
+      if (lx>=0&&lx<1&&ly>=0&&ly<1 && labels[s[0]][Math.floor(ly*64)*160+Math.floor(lx*160)]) return base-0.6;
+      return base; }),W,H};
 }
 function bJig(){
   const D=bDims(), c=num('bClr'), w=num('bJigWall'), h=num('bJigH'), n=$('bNotch').checked?D.notch:0;
@@ -1567,6 +1609,7 @@ $('bDls').addEventListener('click',e=>{
   const j=+b.dataset.j, k=bPal.slice(0,j+1).filter(p=>!p.paper).length;
   saveFile(`block-${k}-${hex(bPal[j].c).slice(1)}.stl`,new Blob([stl(bBlock(j,num('bRes')))],{type:'model/stl'}),$('bWarn'));
 });
+$('bStripBtn').addEventListener('click',()=>saveFile('relief-test-strip.stl',new Blob([stl(bStrip().m)],{type:'model/stl'}),$('bWarn')));
 function bSchedule(full){ bShowVals(); if (full) bImgDirty=true; clearTimeout(bTimer); $('status').textContent=tr('Updating…'); bTimer=setTimeout(bUpdate,150); }
 let bImgDirty=true;
 function bUpdate(){
