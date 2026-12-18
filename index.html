@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane bowl generator</title>
-<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, a two-part option (coloured body with a window plus a white picture insert), saved presets and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, a two-part option (coloured body with a window plus a white picture insert), saved presets and a printing guide are included, in English and Czech. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -12,7 +12,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
-header{padding:18px clamp(16px,3vw,32px) 10px}
+header{padding:18px clamp(16px,3vw,32px) 10px;position:relative}
+.lang{float:right;display:flex;border:1px solid var(--line);border-radius:10px;padding:3px;margin:0 0 8px 12px;background:var(--panel)}
+.lang button{background:none;border:0;color:var(--ink);font:700 14px Figtree,sans-serif;min-width:44px;height:38px;border-radius:7px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--acc);color:#fff}
+.lang button:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
 h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0;font-weight:800}
 header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
 main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:0 clamp(16px,3vw,32px) 24px;max-width:1500px}
@@ -73,6 +77,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </head>
 <body>
 <header>
+<div class="lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="cs" aria-pressed="false">CS</button></div>
 <h1>Lithophane lamp maker</h1>
 <p>Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.</p>
 </header>
@@ -96,7 +101,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <div class="row"><label for="preset">Preset</label><select id="preset"></select></div>
 <div class="pgrid"><button type="button" class="btn ghost" id="pLoad">Load</button><button type="button" class="btn ghost" id="pDel">Delete</button></div>
 <div class="row"><label for="pname">Save as</label><input type="text" id="pname" placeholder="Name, e.g. Grandma cylinder" maxlength="60" autocomplete="off"></div>
-<div class="chk"><label><input type="checkbox" id="pPhoto" checked> Include the photo</label></div>
+<div class="chk"><label><input type="checkbox" id="pPhoto" checked> <span>Include the photo</span></label></div>
 <button type="button" class="btn primary" id="pSave">Save preset</button>
 <div class="pgrid"><button type="button" class="btn ghost" id="pExport">Export file</button><button type="button" class="btn ghost" id="pImport">Import file</button></div>
 <input type="file" id="pFile" accept=".json,application/json" hidden>
@@ -112,7 +117,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <legend>Photo</legend>
 <label class="btn ghost" id="drop" for="file">Choose or drop a photo</label>
 <input type="file" id="file" accept="image/*" hidden>
-<div class="chk"><label><input type="checkbox" id="auto" checked> Auto levels</label><label><input type="checkbox" id="invert"> Invert</label></div>
+<div class="chk"><label><input type="checkbox" id="auto" checked> <span>Auto levels</span></label><label><input type="checkbox" id="invert"> <span>Invert</span></label></div>
 <div id="gPhoto"></div>
 </fieldset>
 <fieldset><legend>Placement</legend>
@@ -125,12 +130,12 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <button class="btn ghost" id="strip" type="button">Download calibration strip</button>
 <p class="note">Print it once per filament to find your thinnest and thickest values. See <a href="#guide">the printing guide</a>.</p></fieldset>
 <fieldset><legend>Two-part print</legend>
-<div class="chk"><label><input type="checkbox" id="two"> Body with a window + white picture insert</label></div>
+<div class="chk"><label><input type="checkbox" id="two"> <span>Body with a window + white picture insert</span></label></div>
 <div id="twoOpts" hidden>
 <p class="note">Print the body in any coloured PLA and the insert in white PLA. The insert sits on the outside of the window and is glued on; its picture relief is on the back. The window is oval or rectangular, following the Outline setting.</p>
 <div id="gTwo"></div>
 <div class="row"><label for="bodyCol">Body colour</label><input type="color" id="bodyCol" value="#2f5d7c"></div>
-<div class="chk"><label><input type="checkbox" id="explode" checked> Show the insert pulled out</label></div>
+<div class="chk"><label><input type="checkbox" id="explode" checked> <span>Show the insert pulled out</span></label></div>
 </div>
 </fieldset>
 <fieldset><legend>Export</legend><div id="gMesh"></div>
@@ -142,6 +147,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </aside>
 </main>
 <article id="guide">
+<div data-lang="en">
 <h2>Printing guide</h2>
 <p>The picture is the wall itself: thin where the photo is light, thick where it is dark, with nothing behind it. How well it shows depends on the filament, the slicer and the light. These numbers are for white PLA; calibrate once for any other filament.</p>
 <div class="cards">
@@ -158,7 +164,7 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>Thinnest:</b> keep 0.6–0.8 mm. Thinner barely gets brighter and becomes fragile.</li>
 <li><b>Material k:</b> change it until this simulated strip looks like your real one.</li>
 </ol>
-<div class="wedge" id="wedge" aria-label="Simulated calibration strip"></div>
+<div class="wedge" aria-label="Simulated calibration strip"></div>
 <div class="wl"><span>0.6 mm, thin end</span><span>4.0 mm</span></div>
 </section>
 <section><h3>Tone mapping</h3><ul>
@@ -200,11 +206,204 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>The bowl lights most evenly</b> with the light at the sphere's centre. Use the cable hole option to bring the wire in from below.</li>
 </ul></section>
 </div>
+</div>
+<div data-lang="cs" hidden>
+<h2>Průvodce tiskem</h2>
+<p>Obrázek je samotná stěna: tenká tam, kde je fotka světlá, silná tam, kde je tmavá, a za ní už nic není. Jak dobře bude vidět, závisí na filamentu, sliceru a světle. Uvedené hodnoty platí pro bílé PLA; pro jiný filament jednou zkalibrujte.</p>
+<div class="cards">
+<section><h3>Filament</h3><ul>
+<li><b>Použijte obyčejné bílé PLA</b> (standardní nebo matné). Rozptyluje světlo rovnoměrně, takže tloušťka se mění v čistou škálu šedi. Funguje i bílé PETG.</li>
+<li><b>Vyhněte se silk, metalickému a třpytivému PLA.</b> Příměsi dělají obrázek zrnitý, zabarvený a lesklý.</li>
+<li><b>Natural nebo průsvitné PLA</b> propouští příliš světla: použijte silnější rozsah, asi 1,2–5 mm, a zkalibrujte.</li>
+<li><b>Světlé barvy</b> dají zabarvený obrázek, ale rychleji tmavnou; nejdřív zkalibrujte.</li>
+</ul></section>
+<section><h3>Kalibrace testovacím páskem</h3><ol>
+<li>Stáhněte kalibrační pásek (panel Tloušťka stěny) a vytiskněte ho stejným filamentem a nastavením sliceru jako lampu, nastojato na dlouhé hraně a s límcem (brim).</li>
+<li>Podržte ho před světlem, které budete používat, ve vzdálenosti jako v lampě. Schody jdou od 0,6 do 4,0 mm po 0,2 mm, tenký konec je vlevo. Svítící tečky pod schody značí 1, 2, 3 a 4 mm.</li>
+<li><b>Nejsilnější:</b> první schod, který je prakticky černý. Další schody už nic nepřidají.</li>
+<li><b>Nejtenčí:</b> držte 0,6–0,8 mm. Tenčí stěna už skoro nezesvětlí a je křehká.</li>
+<li><b>Materiál k:</b> měňte, dokud tento simulovaný pásek nevypadá jako váš skutečný.</li>
+</ol>
+<div class="wedge" aria-label="Simulovaný kalibrační pásek"></div>
+<div class="wl"><span>0,6 mm, tenký konec</span><span>4,0 mm</span></div>
+</section>
+<section><h3>Mapování tónů</h3><ul>
+<li><b>Podle světla</b> (výchozí): světlo stěnou slábne exponenciálně, takže přímé převedení fotky na tloušťku slije střední tóny do tmavě šedé. Tento režim to vyrovnává, takže tóny pleti a jemné stíny si zachovají přechody.</li>
+<li><b>Lineární</b>: tvrdší vzhled; hodí se pro kresbu nebo text.</li>
+<li><b>Materiál k</b> udává, jak rychle váš filament tmavne na milimetr (bílé PLA asi 1–1,5). Pokud výtisk vyjde ve středních tónech tmavší než náhled, k zvyšte; pokud vybledlý, snižte.</li>
+</ul></section>
+<section><h3>Slicer</h3><ul>
+<li><b>Vyplňte stěnu celou perimetry:</b> 10 a více stěn a žádná výplň v oblasti obrázku. Použijte generátor stěn Arachne (proměnná šířka), výchozí v PrusaSliceru 2.6+, OrcaSliceru a Cura 5.</li>
+<li><b>Výška vrstvy 0,1–0,12 mm,</b> vnější perimetry asi 30 mm/s, mírné chlazení.</li>
+<li><b>Šev vzadu.</b> Obrázek míří k přední straně podložky (−Y), takže zadní šev ho nepřetne.</li>
+<li><b>Bez žehlení, bez fuzzy skin.</b> Tryska 0,4 mm stačí; 0,25 mm dá jemnější detail.</li>
+<li><b>Rámečky a testovací pásek</b> tiskněte nastojato s límcem 5 mm.</li>
+</ul></section>
+<section><h3>Tvar a umístění</h3><ul>
+<li><b>Válce a mírně kónické kelímky dají nejostřejší obrázek.</b> Jejich stěna je svislá, takže tloušťku určuje přesný pohyb do stran, ne schody vrstev.</li>
+<li><b>Na misce</b> dejte obrázek k nejširšímu místu (Výška kolem 0). U okraje a podstavy se stěna naklání a na obrázku jsou vidět vrstvy.</li>
+<li><b>Na váze</b> dejte obrázek na břicho, kde je zakřivení mírné.</li>
+<li><b>Hladkou stěnu nechte silnější než Nejsilnější</b> (výchozí 3,6 vs 3,2 mm), aby okolí zůstalo tmavší než nejtmavší část obličeje a obrázek působil jako svítící okno.</li>
+</ul></section>
+<section><h3>Dvoudílný tisk</h3><ul>
+<li><b>Tělo</b> z libovolného barevného PLA, <b>vložku</b> z obyčejného bílého PLA. Hladká stěna těla zůstane tmavá, takže svítí jen obrázek.</li>
+<li><b>Oba díly tiskněte nastojato</b>, tak jak jsou exportované. Vložka má stejné převisy jako stěna těla; přidejte jí podél spodní hrany límec 5–8 mm.</li>
+<li><b>Vyzkoušejte usazení</b>: vodicí lem na zadní straně zapadne do okénka s vůlí na každé straně (výchozí 0,25 mm). Pokud jde ztěžka, zvyšte ji na 0,35–0,4 mm.</li>
+<li><b>Přilepte ji zvenku</b> tenkou housenkou lepidla jen na lem (vteřinové lepidlo v gelu nebo čiré kontaktní lepidlo), nikdy přes oblast obrázku.</li>
+<li><b>Okénko se řídí nastavením Obrys</b>: Oválná vinětace dá oválné okénko a oválný medailon, Obdélník obdélníkový. Oba sledují zakřivení tvaru.</li>
+<li><b>Menší obrázek, snazší tisk</b>: na misce nebo váze dá užší obrázek (Šířka 50–70°) plošší a snáze tisknutelnou vložku.</li>
+</ul></section>
+<section><h3>Fotka</h3><ul>
+<li><b>Ořízněte těsně kolem obličeje</b> pomocí Přiblížení a Posunu; obličej by měl mít na výtisku 60–80 mm.</li>
+<li><b>Měkké, rovnoměrné světlo na obličeji.</b> Ostré stíny se změní v černé skvrny.</li>
+<li><b>Jednoduché pozadí:</b> tmavé nechá obličej vystoupit ze tmy, světlé dá jemnou vinětaci.</li>
+<li><b>Kontrast 1,2–1,6, Vyhlazení 1.</b> Svítící náhled v rohu nejlépe odhaduje výsledek.</li>
+</ul></section>
+<section><h3>Světlo</h3><ul>
+<li><b>Používejte jen LED.</b> PLA měkne asi při 55–60 °C; klasické a halogenové žárovky ho zdeformují.</li>
+<li><b>Rozptýlený teple bílý zdroj</b> (asi 2700 K): malá LED žárovka, LED filamentová žárovka nebo smyčka LED pásku.</li>
+<li><b>Umístěte ho doprostřed, 3–5 cm a více od stěny.</b> Holá LED blízko stěny udělá světlou skvrnu.</li>
+<li><b>Miska svítí nejrovnoměrněji</b> se světlem ve středu koule. Pro přívod kabelu zespodu použijte otvor pro kabel.</li>
+</ul></section>
+</div>
+</div>
 </article>
 
 <script type="module">
 {
 const $ = id => document.getElementById(id);
+/* ---------- language (English text is the key; Czech below) ---------- */
+const CS = {
+"Lithophane lamp maker": "Generátor litofánových lamp",
+"Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.": "Nahrajte portrét. Stane se z něj reliéf ve stěně misky, válce, vázy nebo plochého rámečku: silný tam, kde je fotka tmavá, tenký tam, kde je světlá. Dejte dovnitř nebo za něj světlo a obličej se objeví.",
+"Daylight": "Denní světlo",
+"Lamp on": "Rozsvíceno",
+"Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base. Before printing, read \u003ca href=\"#guide\">the printing guide\u003c/a>.": "Tažením otáčíte, kolečkem nebo sevřením prstů přibližujete. Malý náhled ukazuje, jak bude fotka svítit. Ukázkový obrázek je kreslený měsíc; nahraďte ho vlastní fotkou. Všechny rozměry jsou v milimetrech; STL má osu Z nahoru a stojí na podstavě. Před tiskem si přečtěte \u003ca href=\"#guide\">průvodce tiskem\u003c/a>.",
+"Presets": "Předvolby",
+"Shape": "Tvar",
+"Photo": "Fotka",
+"Placement": "Umístění",
+"Wall thickness": "Tloušťka stěny",
+"Two-part print": "Dvoudílný tisk",
+"Export": "Export",
+"Preset": "Předvolba",
+"Save as": "Uložit jako",
+"Outline": "Obrys",
+"Relief on": "Reliéf na",
+"Tone mapping": "Mapování tónů",
+"Body colour": "Barva těla",
+"Choose or drop a photo": "Vyberte nebo přetáhněte fotku",
+"Load": "Načíst",
+"Delete": "Smazat",
+"Save preset": "Uložit předvolbu",
+"Export file": "Exportovat soubor",
+"Import file": "Importovat soubor",
+"Download calibration strip": "Stáhnout kalibrační pásek",
+"Download STL": "Stáhnout STL",
+"Download body STL": "Stáhnout STL těla",
+"Download insert STL": "Stáhnout STL vložky",
+"Include the photo": "Včetně fotky",
+"Auto levels": "Automatické úrovně",
+"Invert": "Invertovat",
+"Body with a window + white picture insert": "Tělo s okénkem + bílá vložka s obrázkem",
+"Show the insert pulled out": "Zobrazit vložku vysunutou",
+"Oval vignette": "Oválná vinětace",
+"Rectangle": "Obdélník",
+"Outside / front (embossed)": "Vně / vpředu (vystupuje)",
+"Inside / back (smooth face)": "Uvnitř / vzadu (hladký líc)",
+"Light-correct (recommended)": "Podle světla",
+"Linear": "Lineární",
+"Saved presets stay in this browser. Export a file to keep one or move it to another computer.": "Uložené předvolby zůstávají v tomto prohlížeči. Pro trvalé uložení nebo přenos na jiný počítač je exportujte do souboru.",
+"Print it once per filament to find your thinnest and thickest values. See \u003ca href=\"#guide\">the printing guide\u003c/a>.": "Vytiskněte ho jednou pro každý filament a zjistěte nejtenčí a nejsilnější hodnotu. Viz \u003ca href=\"#guide\">průvodce tiskem\u003c/a>.",
+"Print the body in any coloured PLA and the insert in white PLA. The insert sits on the outside of the window and is glued on; its picture relief is on the back. The window is oval or rectangular, following the Outline setting.": "Tělo tiskněte z libovolného barevného PLA, vložku z bílého PLA. Vložka se nasadí na okénko zvenku a přilepí; reliéf obrázku má na zadní straně. Okénko je oválné nebo obdélníkové podle nastavení Obrys.",
+"Name, e.g. Grandma cylinder": "Název, např. Babička na válci",
+"Preview lighting": "Osvětlení náhledu",
+"Flat preview of the photo as it glows": "Plochý náhled svítící fotky",
+"Language": "Jazyk",
+"Diameter": "Průměr",
+"Height": "Výška",
+"Top Ø": "Horní Ø",
+"Base Ø": "Ø podstavy",
+"Belly Ø": "Ø břicha",
+"Belly height": "Výška břicha",
+"Neck Ø": "Ø hrdla",
+"Neck height": "Výška hrdla",
+"Floor thick": "Tloušťka dna",
+"Cable hole Ø": "Ø otvoru na kabel",
+"Frame width": "Šířka rámečku",
+"Border": "Okraj",
+"Brightness": "Jas",
+"Contrast": "Kontrast",
+"Gamma": "Gama",
+"Smoothing": "Vyhlazení",
+"Zoom": "Přiblížení",
+"Pan left/right": "Posun do stran",
+"Pan up/down": "Posun nahoru/dolů",
+"Width (°)": "Šířka (°)",
+"Edge fade": "Prolnutí okraje",
+"Thinnest": "Nejtenčí",
+"Thickest": "Nejsilnější",
+"Plain wall": "Hladká stěna",
+"Material k": "Materiál k",
+"Insert lip": "Lem vložky",
+"Lip thickness": "Tloušťka lemu",
+"Fit clearance": "Vůle",
+"Detail (mm)": "Detail (mm)",
+"Bowl": "Miska",
+"Cylinder": "Válec",
+"Cup": "Kelímek",
+"Vase": "Váza",
+"Frame": "Rámeček",
+"Loading 3D…": "Načítám 3D…",
+"Updating…": "Aktualizuji…",
+"Ready": "Hotovo",
+"Check settings": "Zkontrolujte nastavení",
+"3D preview could not load; STL export still works.": "3D náhled se nepodařilo načíst; export STL funguje.",
+"Top opening limited to the sphere size.": "Horní otvor je omezen velikostí koule.",
+"Base limited to the sphere size.": "Podstava je omezena velikostí koule.",
+"The floor is as tall as the whole shape.": "Dno je stejně vysoké jako celý tvar.",
+"The wall is too thick for this shape. Make it wider or the wall thinner.": "Stěna je pro tento tvar příliš silná. Zvětšete tvar nebo ztenčete stěnu.",
+"The shape is too narrow for this wall thickness.": "Tvar je pro tuto tloušťku stěny příliš úzký.",
+"For a two-part print keep the picture narrower than 300°.": "U dvoudílného tisku musí být obrázek užší než 300°.",
+"The window and its lip run into the rim or base. Make the picture smaller or move it.": "Okénko s lemem zasahuje do okraje nebo podstavy. Zmenšete obrázek nebo ho posuňte.",
+"The window is too close to the rim or base.": "Okénko je příliš blízko okraje nebo podstavy.",
+"The picture is cut by the rim or base; lower the width or move it.": "Obrázek je oříznutý okrajem nebo podstavou; zmenšete šířku nebo ho posuňte.",
+"The picture wraps all the way round.": "Obrázek obíhá celý obvod.",
+"The cable hole is wider than the floor.": "Otvor na kabel je širší než dno.",
+"Border limited to the frame width.": "Okraj je omezen šířkou rámečku.",
+"For a two-part frame the border must be at least {0} mm (insert lip + 2 mm).": "U dvoudílného rámečku musí být okraj alespoň {0} mm (lem vložky + 2 mm).",
+"That file could not be read as an image.": "Soubor se nepodařilo načíst jako obrázek.",
+"Ø {0} × {1} mm high · opening Ø {2}": "Ø {0} mm × výška {1} mm · otvor Ø {2} mm",
+"{0} × {1} mm, {2} mm thick · print it standing up": "{0} × {1} mm, tloušťka {2} mm · tiskněte nastojato",
+"{0} triangles · STL about {1} MB · {2}": "{0} trojúhelníků · STL asi {1} MB · {2}",
+"Body {0} triangles ({1} MB) · insert {2} triangles ({3} MB) · {4}": "Tělo {0} trojúhelníků ({1} MB) · vložka {2} trojúhelníků ({3} MB) · {4}",
+"Download cancelled.": "Stahování zrušeno.",
+"A download is already waiting; try again in a moment.": "Jedno stahování už čeká; zkuste to za chvíli.",
+"Download is not available in this view. Open the page in a browser on a computer.": "Stahování v tomto zobrazení není k dispozici. Otevřete stránku v prohlížeči na počítači.",
+"Download is not available in this view. Open the page in claude.ai in a browser.": "Stahování v tomto zobrazení není k dispozici. Otevřete stránku na claude.ai v prohlížeči.",
+"Built-in": "Vestavěné",
+"Saved in this browser": "Uložené v tomto prohlížeči",
+"Moon bowl (default)": "Měsíční miska (výchozí)",
+"Portrait cylinder": "Portrét na válci",
+"Portrait cup": "Portrét na kelímku",
+"Vase, picture on the belly": "Váza, obrázek na břiše",
+"Picture frame": "Rámeček na obrázek",
+"Linear tone, hard look": "Lineární tóny, tvrdší vzhled",
+"Loaded “{0}”. Your photo stays.": "Načteno „{0}“. Vaše fotka zůstává.",
+"That preset is gone.": "Tato předvolba už neexistuje.",
+"Loaded “{0}” with its photo.": "Načteno „{0}“ i s fotkou.",
+"Loaded “{0}”.": "Načteno „{0}“.",
+"Deleted “{0}”.": "Smazáno „{0}“.",
+"Preset {0}": "Předvolba {0}",
+"Saved “{0}”.": "Uloženo „{0}“.",
+"The photo did not fit in browser storage, so it was left out; use Export file to keep it.": "Fotka se do úložiště prohlížeče nevešla, proto byla vynechána; pro její uchování použijte Exportovat soubor.",
+"This browser will not store presets here. Use Export file instead.": "Tento prohlížeč zde předvolby neukládá. Použijte Exportovat soubor.",
+"Loaded “{0}”. Click Save preset to keep it in this browser.": "Načteno „{0}“. Pokud ji chcete ponechat v tomto prohlížeči, klikněte na Uložit předvolbu.",
+"That file is not a lithophane preset.": "Tento soubor není předvolba litofánie."
+};
+let lang='en';
+try { lang = localStorage.getItem('lithophane-lang') || (/^cs\b/i.test(navigator.language||'') ? 'cs' : 'en'); } catch {}
+const tr = (s,...a) => ((lang==='cs' && CS[s]) || s).replace(/\{(\d)\}/g,(m,i)=>a[i]);
 const REV = 'sphere cyl cone vase';
 const FORMS = [
   ['sphere','Bowl','<circle cx="16" cy="17" r="11"/><path d="M9 8h14M10 27h12"/>'],
@@ -250,7 +449,8 @@ const GROUPS = {
     ['clr','Fit clearance',0.1,0.6,0.05,0.25]],
   gMesh: [['res','Detail (mm)',0.2,1.5,0.05,0.6]]
 };
-$('forms').innerHTML = FORMS.map(([id,l,svg]) => `<button type="button" data-v="${id}" aria-pressed="${id==='sphere'}"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>${l}</button>`).join('');
+const renderForms = () => { const f=$('form')?.value||'sphere'; $('forms').innerHTML = FORMS.map(([id,l,svg]) => `<button type="button" data-v="${id}" aria-pressed="${id===f}"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>${tr(l)}</button>`).join(''); };
+renderForms();
 for (const [g, list] of Object.entries(GROUPS)) {
   $(g).innerHTML = list.map(([id,l,mi,ma,st,v,f]) =>
     `<div class="row"${f?` data-f="${f}"`:''}><label for="${id}">${l}</label><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"><output id="${id}o"></output></div>`).join('');
@@ -263,7 +463,7 @@ const applyForm = () => {
   for (const r of document.querySelectorAll('.row[data-f]')) r.hidden = !r.dataset.f.split(' ').includes(f);
   const two=$('two').checked;
   $('twoOpts').hidden=!two; $('dl2').hidden=!two; $('sideRow').hidden=two;
-  $('dl').textContent = two ? 'Download body STL' : 'Download STL';
+  $('dl').textContent = tr(two ? 'Download body STL' : 'Download STL');
 };
 $('forms').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -299,7 +499,7 @@ function loadFile(f) {
     c.getContext('2d', {willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
     URL.revokeObjectURL(url); srcCanvas = c; userPhoto = true; schedule();
   };
-  img.onerror = () => { $('warn').textContent = 'That file could not be read as an image.'; };
+  img.onerror = () => { $('warn').textContent = tr('That file could not be read as an image.'); };
   img.src = url;
 }
 $('file').addEventListener('change', e => loadFile(e.target.files[0]));
@@ -370,8 +570,8 @@ function profile(p, warn){
   const f=p.form;
   if (f==='sphere'){
     const R=p.dia/2, open=Math.min(p.open,p.dia-4), base=Math.min(p.base,p.dia-4);
-    if (open<p.open) warn.push('Top opening limited to the sphere size.');
-    if (base<p.base) warn.push('Base limited to the sphere size.');
+    if (open<p.open) warn.push(tr('Top opening limited to the sphere size.'));
+    if (base<p.base) warn.push(tr('Base limited to the sphere size.'));
     const zc=Math.sqrt(R*R-(base/2)**2), H=zc+Math.sqrt(R*R-(open/2)**2);
     return {H, top:Math.min(H+12, zc+R-0.3), r:z=>{const d=Math.max(-R+1e-3,Math.min(R-1e-3,z-zc));return Math.sqrt(R*R-d*d);}};
   }
@@ -528,7 +728,7 @@ function buildInsert(o){
 function buildRevolved(p){
   const warn=[], tb=p.tbase, T=thickFn(p), two=p.two;
   const pr=profile(p,warn), H=pr.H, zf=p.floor;
-  if (zf>=H-2) throw new Error('The floor is as tall as the whole shape.');
+  if (zf>=H-2) throw new Error(tr('The floor is as tall as the whole shape.'));
   // sample the profile from above the rim to below the base, top to bottom; S = distance along it
   const N=1200, bot=-12, raw=[];
   for (let k=0;k<N;k++){ const z=pr.top+(bot-pr.top)*k/(N-1); raw.push({r:pr.r(z),z}); }
@@ -541,8 +741,8 @@ function buildRevolved(p){
   }
   const outerC=clip(raw,H,0);
   const innerC=clip(raw.map(q=>({r:q.r-tb*q.nr,z:q.z-tb*q.nz,nr:q.nr,nz:q.nz,S:q.S})),H,zf);
-  if (!outerC||!innerC) throw new Error('The wall is too thick for this shape. Make it wider or the wall thinner.');
-  if (innerC.some(q=>q.r<0.5)) throw new Error('The shape is too narrow for this wall thickness.');
+  if (!outerC||!innerC) throw new Error(tr('The wall is too thick for this shape. Make it wider or the wall thinner.'));
+  if (innerC.some(q=>q.r<0.5)) throw new Error(tr('The shape is too narrow for this wall thickness.'));
   const at=(C,S)=>{ // point of a curve at profile distance S
     let lo=0, hi=C.length-1;
     if (S<=C[0].S) return C[0]; if (S>=C[hi].S) return C[hi];
@@ -562,27 +762,27 @@ function buildRevolved(p){
   const rc=at(raw,Sc).r, W=p.width*Math.PI/180, Hs=W*rc*(lh/lw);
   let win=null, removed=null;
   if (two){
-    if (p.width>300) throw new Error('For a two-part print keep the picture narrower than 300°.');
+    if (p.width>300) throw new Error(tr('For a two-part print keep the picture narrower than 300°.'));
     const oval=p.shape==='ellipse', ac=-Math.PI/2, heA=W/2, heS=Hs/2, mg=oval?Math.max(3*p.res,2):0;
-    if (Sc-heS-p.lipW-1<Sa || Sc+heS+p.lipW+1>Sb) throw new Error('The window and its lip run into the rim or base. Make the picture smaller or move it.');
+    if (Sc-heS-p.lipW-1<Sa || Sc+heS+p.lipW+1>Sb) throw new Error(tr('The window and its lip run into the rim or base. Make the picture smaller or move it.'));
     const ja=(ac-heA-mg/rc+Math.PI)/(2*Math.PI)*nT, jb=(ac+heA+mg/rc+Math.PI)/(2*Math.PI)*nT;
     const j0=oval?Math.floor(ja):Math.round(ja), j1=oval?Math.ceil(jb):Math.round(jb);
     let i0=0,i1=nR-1,b0=1e9,b1=1e9;
     if (oval){ O.forEach((q,i)=>{ if (q.S<=Sc-heS-mg) i0=i; }); for (let i=nR-1;i>=0;i--) if (O[i].S>=Sc+heS+mg) i1=i; }
     else O.forEach((q,i)=>{ const d0=Math.abs(q.S-(Sc-heS)), d1=Math.abs(q.S-(Sc+heS)); if(d0<b0){b0=d0;i0=i;} if(d1<b1){b1=d1;i1=i;} });
-    if (i0<1 || i1>nR-2) throw new Error('The window is too close to the rim or base.');
+    if (i0<1 || i1>nR-2) throw new Error(tr('The window is too close to the rim or base.'));
     win={i0,i1,j0,j1,oval,ac,Sc,heA,heS,a0:theta(j0),a1:theta(j1),S0:O[i0].S,S1:O[i1].S};
     removed=(i,j)=>i>=i0&&i<i1&&(((j-j0)%nT)+nT)%nT<j1-j0;
-  } else if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push('The picture is cut by the rim or base; lower the width or move it.');
-  if (!two && p.width>=356) warn.push('The picture wraps all the way round.');
+  } else if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push(tr('The picture is cut by the rim or base; lower the width or move it.'));
+  if (!two && p.width>=356) warn.push(tr('The picture wraps all the way round.'));
 
   // inner rows: matched to the outer rows by profile distance, so window walls run straight through
   const Si0=innerC[0].S, Si1=innerC[innerC.length-1].S;
   const knots = win ? [[Sa,Si0],[win.S0,win.S0],[win.S1,win.S1],[Sb,Si1]] : [[Sa,Si0],[Sb,Si1]];
-  if (win && (Si0>=win.S0 || Si1<=win.S1)) throw new Error('The window is too close to the rim or base.');
+  if (win && (Si0>=win.S0 || Si1<=win.S1)) throw new Error(tr('The window is too close to the rim or base.'));
   const mapS=s=>{ for (let k=0;k<knots.length-1;k++){ const [x0,y0]=knots[k],[x1,y1]=knots[k+1]; if (s<=x1||k===knots.length-2) return y0+(y1-y0)*(s-x0)/((x1-x0)||1); } };
   const I=O.map(q=>at(innerC,mapS(q.S)));
-  if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error('The cable hole is wider than the floor.');
+  if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error(tr('The cable hole is wider than the floor.'));
 
   const thick=(t,S)=>{ let d=t+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return T(d/W+0.5,(S-Sc)/Hs+0.5); };
   const P=(s,i,j)=>{
@@ -616,7 +816,7 @@ function buildRevolved(p){
     j=>((j%nT)+nT)%nT, p.res, S=>at(O,S).r));
   const relief=!two&&p.side==='out'?Math.max(0,p.tmax-tb):0;
   const out={...body,warn,cy:H/2,size:Math.max(H,2*rmax),
-    label:`Ø ${(2*rmax+2*relief).toFixed(0)} × ${H.toFixed(0)} mm high · opening Ø ${(2*O[0].r).toFixed(0)}`};
+    label:tr('Ø {0} × {1} mm high · opening Ø {2}',(2*rmax+2*relief).toFixed(0),H.toFixed(0),(2*O[0].r).toFixed(0))};
   if (two){
     const io={...win,lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
       scale:S=>at(raw,S).r,
@@ -631,13 +831,13 @@ function buildRevolved(p){
 function buildFlat(p){
   const warn=[], T=thickFn(p), F=Math.max(p.tbase,p.tmax), two=p.two;
   const fw=p.fw, b=Math.min(p.border,fw/2-10), wi=fw-2*b, hi=wi*lh/lw, Hp=hi+2*b;
-  if (b<p.border) warn.push('Border limited to the frame width.');
-  const lbl=t=>`${fw.toFixed(0)} × ${Hp.toFixed(0)} mm, ${t.toFixed(1)} mm thick · print it standing up`;
+  if (b<p.border) warn.push(tr('Border limited to the frame width.'));
+  const lbl=t=>tr('{0} × {1} mm, {2} mm thick · print it standing up',fw.toFixed(0),Hp.toFixed(0),t.toFixed(1));
   if (!two){
     const m=plate(fw,Hp,p.res,(x,z)=>T((x+fw/2-b)/wi,(Hp-b-z)/hi),p.side==='out',F);
     return {...m,warn,cy:Hp/2,size:Math.max(fw,Hp),label:lbl(F)};
   }
-  if (b<p.lipW+2) throw new Error(`For a two-part frame the border must be at least ${(p.lipW+2).toFixed(1)} mm (insert lip + 2 mm).`);
+  if (b<p.lipW+2) throw new Error(tr('For a two-part frame the border must be at least {0} mm (insert lip + 2 mm).',(p.lipW+2).toFixed(1)));
   const tb=p.tbase, nx=Math.max(8,Math.round(fw/p.res)+1), nz=Math.max(8,Math.round(Hp/p.res)+1);
   const oval=p.shape==='ellipse', mg=oval?Math.min(Math.max(3*p.res,2),b-1):0;
   const X=j=>-fw/2+fw*j/(nx-1), Sz=i=>Hp*i/(nz-1);
@@ -673,10 +873,11 @@ function buildStrip(){
 
 /* ---------- flat lit preview ---------- */
 function drawWedge(k){
-  $('wedge').innerHTML=Array.from({length:STEPS},(_,i)=>{
+  const html=Array.from({length:STEPS},(_,i)=>{
     const g=Math.min(1,0.04+1.1*Math.exp(-k*(stepT(i)-0.6)));
     const c=[1,0.72,0.42].map(f=>Math.round(255*Math.pow(g*f,1/2.2))).join(',');
     return `<span style="background:rgb(${c})" title="${stepT(i).toFixed(1)} mm"></span>`;}).join('');
+  for (const w of document.querySelectorAll('.wedge')) w.innerHTML=html;
 }
 function drawLit(p){
   drawWedge(p.kmat);
@@ -712,7 +913,7 @@ function readParams(){
   p.shape=$('shape').value; p.side=$('side').value; p.tone=$('tone').value; p.form=$('form').value; p.two=$('two').checked; return p;
 }
 let mesh=null, timer=0, view=null, lastForm='';
-function schedule(){ showVals(); clearTimeout(timer); $('status').textContent='Updating…'; timer=setTimeout(update,180); }
+function schedule(){ showVals(); clearTimeout(timer); $('status').textContent=tr('Updating…'); timer=setTimeout(update,180); }
 function update(){
   if (!srcCanvas) srcCanvas=sampleMoon();
   const p=readParams();
@@ -720,14 +921,14 @@ function update(){
   try {
     mesh = p.form==='flat' ? buildFlat(p) : buildRevolved(p);
     $('warn').textContent=mesh.warn.join(' ');
-    const mb=n=>(n*50/1048576).toFixed(1);
+    const mb=n=>{ const t=(n*50/1048576).toFixed(1); return lang==='cs'?t.replace('.',','):t; };
     $('stats').textContent = mesh.insert
-      ? `Body ${mesh.nTri.toLocaleString()} triangles (${mb(mesh.nTri)} MB) · insert ${mesh.insert.nTri.toLocaleString()} triangles (${mb(mesh.insert.nTri)} MB) · ${mesh.label}`
-      : `${mesh.nTri.toLocaleString()} triangles · STL about ${mb(mesh.nTri)} MB · ${mesh.label}`;
+      ? tr('Body {0} triangles ({1} MB) · insert {2} triangles ({3} MB) · {4}',mesh.nTri.toLocaleString(),mb(mesh.nTri),mesh.insert.nTri.toLocaleString(),mb(mesh.insert.nTri),mesh.label)
+      : tr('{0} triangles · STL about {1} MB · {2}',mesh.nTri.toLocaleString(),mb(mesh.nTri),mesh.label);
     $('dl').disabled=false; $('dl2').disabled=!mesh.insert;
     if (view){ view.show(mesh, p.form!==lastForm); lastForm=p.form; }
-    $('status').textContent=view?'Ready':'Loading 3D…';
-  } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('dl2').disabled=true; $('status').textContent='Check settings'; }
+    $('status').textContent=tr(view?'Ready':'Loading 3D…');
+  } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('dl2').disabled=true; $('status').textContent=tr('Check settings'); }
 }
 document.querySelector('aside').addEventListener('input', e=>{
   const id=e.target.id;
@@ -742,9 +943,9 @@ let dlCap=null;
 async function saveFile(name,blob,msg=$('warn')){
   if (dlCap){
     try { await dlCap.save({filename:name,data:blob}); msg.textContent=''; }
-    catch(e) { msg.textContent = e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'; }
+    catch(e) { msg.textContent = tr(e?.code==='declined' ? 'Download cancelled.' : e?.code==='rate_limited' ? 'A download is already waiting; try again in a moment.' : 'Download is not available in this view. Open the page in a browser on a computer.'); }
   } else if (window.claude) {
-    msg.textContent='Download is not available in this view. Open the page in claude.ai in a browser.';
+    msg.textContent=tr('Download is not available in this view. Open the page in claude.ai in a browser.');
   } else {
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
@@ -773,8 +974,8 @@ const loadStore=()=>{ try{ return JSON.parse(localStorage.getItem(PKEY)||'{}'); 
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 function fillPresets(sel){
   const mine=Object.keys(loadStore()).sort((a,b)=>a.localeCompare(b));
-  $('preset').innerHTML=`<optgroup label="Built-in">${Object.keys(BUILTIN).map(n=>`<option value="b:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`+
-    (mine.length?`<optgroup label="Saved in this browser">${mine.map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'');
+  $('preset').innerHTML=`<optgroup label="${esc(tr('Built-in'))}">${Object.keys(BUILTIN).map(n=>`<option value="b:${esc(n)}">${esc(tr(n))}</option>`).join('')}</optgroup>`+
+    (mine.length?`<optgroup label="${esc(tr('Saved in this browser'))}">${mine.map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'');
   if (sel) $('preset').value=sel;
   $('pDel').disabled=!$('preset').value.startsWith('s:');
 }
@@ -802,25 +1003,25 @@ const pmsg=t=>{ $('pmsg').textContent=t; };
 $('preset').addEventListener('change',()=>{ $('pDel').disabled=!$('preset').value.startsWith('s:'); });
 $('pLoad').addEventListener('click',async()=>{
   const v=$('preset').value, name=v.slice(2);
-  if (v.startsWith('b:')){ applySettings({...DEFAULTS,...BUILTIN[name]}); pmsg(`Loaded “${name}”. Your photo stays.`); }
-  else { const pr=loadStore()[name]; if (!pr) return pmsg('That preset is gone.'); await applyPreset(pr); pmsg(`Loaded “${name}”${pr.photo?' with its photo':''}.`); }
+  if (v.startsWith('b:')){ applySettings({...DEFAULTS,...BUILTIN[name]}); pmsg(tr('Loaded “{0}”. Your photo stays.',tr(name))); }
+  else { const pr=loadStore()[name]; if (!pr) return pmsg(tr('That preset is gone.')); await applyPreset(pr); pmsg(tr(pr.photo?'Loaded “{0}” with its photo.':'Loaded “{0}”.',name)); }
 });
 $('pDel').addEventListener('click',()=>{
   const v=$('preset').value; if (!v.startsWith('s:')) return;
   const st=loadStore(); delete st[v.slice(2)];
   try{ localStorage.setItem(PKEY,JSON.stringify(st)); }catch{}
-  fillPresets(); pmsg(`Deleted “${v.slice(2)}”.`);
+  fillPresets(); pmsg(tr('Deleted “{0}”.',v.slice(2)));
 });
 $('pSave').addEventListener('click',()=>{
-  const name=$('pname').value.trim() || `Preset ${new Date().toLocaleString()}`;
+  const name=$('pname').value.trim() || tr('Preset {0}',new Date().toLocaleString());
   const st=loadStore(); let pr=makePreset($('pPhoto').checked), note='';
   st[name]=pr;
   try{ localStorage.setItem(PKEY,JSON.stringify(st)); }
   catch{
-    if (pr.photo){ delete pr.photo; st[name]=pr; note=' The photo did not fit in browser storage, so it was left out; use Export file to keep it.'; }
-    try{ localStorage.setItem(PKEY,JSON.stringify(st)); }catch{ return pmsg('This browser will not store presets here. Use Export file instead.'); }
+    if (pr.photo){ delete pr.photo; st[name]=pr; note=' '+tr('The photo did not fit in browser storage, so it was left out; use Export file to keep it.'); }
+    try{ localStorage.setItem(PKEY,JSON.stringify(st)); }catch{ return pmsg(tr('This browser will not store presets here. Use Export file instead.')); }
   }
-  fillPresets('s:'+name); pmsg(`Saved “${name}”.${note}`);
+  fillPresets('s:'+name); pmsg(tr('Saved “{0}”.',name)+note);
 });
 $('pExport').addEventListener('click',()=>{
   const name=($('pname').value.trim()||'lithophane-preset').replace(/[^\w\- ]+/g,'').trim()||'lithophane-preset';
@@ -835,10 +1036,26 @@ $('pFile').addEventListener('change',async e=>{
     if (pr.photo && !/^data:image\/(jpeg|png|webp);base64,/.test(pr.photo)) delete pr.photo;
     await applyPreset(pr);
     $('pname').value=f.name.replace(/\.json$/i,'');
-    pmsg(`Loaded “${f.name}”. Click Save preset to keep it in this browser.`);
-  }catch{ pmsg('That file is not a lithophane preset.'); }
+    pmsg(tr('Loaded “{0}”. Click Save preset to keep it in this browser.',f.name));
+  }catch{ pmsg(tr('That file is not a lithophane preset.')); }
 });
 fillPresets();
+
+/* ---------- language switch ---------- */
+const I18N=[...document.querySelectorAll('h1,header>p,.seg button,.hint,legend,label[for],select:not(#preset) option,.note,button.btn,.chk span')].map(el=>[el,el.innerHTML.trim()]);
+const ARIA=[['.seg','Preview lighting'],['#lit','Flat preview of the photo as it glows'],['#forms','Shape'],['.lang','Language']];
+function setLang(l){
+  lang=l==='cs'?'cs':'en';
+  try { localStorage.setItem('lithophane-lang',lang); } catch {}
+  document.documentElement.lang=lang;
+  for (const [el,en] of I18N) el.innerHTML=tr(en); // our own fixed strings only
+  for (const [sel,en] of ARIA) document.querySelector(sel)?.setAttribute('aria-label',tr(en));
+  $('pname').placeholder=tr('Name, e.g. Grandma cylinder');
+  for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed',b.dataset.l===lang);
+  for (const d of document.querySelectorAll('[data-lang]')) d.hidden=d.dataset.lang!==lang;
+  renderForms(); applyForm(); fillPresets($('preset').value); schedule();
+}
+for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click',()=>setLang(b.dataset.l));
 
 /* ---------- 3D view ---------- */
 let lamp=true;
@@ -848,8 +1065,7 @@ $('mDay').addEventListener('click',()=>setMode(false));
 // keep the hidden shape field in step if the page restores it after a reload
 $('form').addEventListener('input', applyForm);
 
-applyForm();
-showVals();
+setLang(lang);
 update();
 
 import('three').then(async THREE=>{
@@ -896,9 +1112,9 @@ import('three').then(async THREE=>{
   };
   view.mode(lamp);
   if (mesh){ view.show(mesh,true); lastForm=$('form').value; }
-  $('status').textContent=mesh?'Ready':'Check settings';
+  $('status').textContent=tr(mesh?'Ready':'Check settings');
   renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
-}).catch(()=>{ $('status').textContent='3D preview could not load; STL export still works.'; });
+}).catch(()=>{ $('status').textContent=tr('3D preview could not load; STL export still works.'); });
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

@@ -11,6 +11,7 @@ Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tap
 - WebGL preview in daylight or "lamp on"
 - Two-part print: a body with a window (any coloured PLA) plus a white lithophane insert that is glued on from outside, exported as two STLs
 - Presets: built-in starting points, save/load in the browser, export/import as a .json file (optionally with the photo)
+- English and Czech interface (EN/CS switch; Czech is picked automatically for Czech browsers)
 - Built-in printing guide (filament, slicer, shape, photo, light)
 - Download a watertight binary STL (mm, Z up)
 
