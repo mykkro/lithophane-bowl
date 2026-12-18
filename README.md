@@ -15,6 +15,19 @@ Browser app that turns a photo into a lithophane lamp (round bowl, cylinder, tap
 - Built-in printing guide (filament, slicer, shape, photo, light)
 - Download a watertight binary STL (mm, Z up)
 
-Print in plain white PLA, walls filled with perimeters, about 0.12 mm layers. See the printing guide in the app.
+## Print blocks mode
+
+A second mode ("Print blocks" switch at the top) turns a picture with a few colours into 3D-printed printing blocks for multi-colour block printing, like a multi-colour linocut: one block per ink colour, all in identical square frames, plus a registration jig.
+
+- Upload flat-colour artwork or an approximate JPEG/photo; the number of colours is found automatically (blended edge shades and JPEG noise are ignored), white or else the most common colour is the paper
+- Or set 1–6 ink colours by hand; change colours, choose the paper colour and the print order
+- Speck removal, overlap (trap) under later colours, smoothing
+- Mirrored relief, corner notch + jig key for registration, engraved layer number
+- Simulated print preview and 3D preview of all blocks and the jig
+- One watertight STL per block, plus the jig
+
+## Printing
+
+Print lamps in plain white PLA, walls filled with perimeters, about 0.12 mm layers. See the printing guide in the app.
 
 Open `index.html` locally or via GitHub Pages.

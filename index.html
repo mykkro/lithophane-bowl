@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane lamp maker</title>
-<meta name="claude:search" content="Lithophane lamp maker, a generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, a two-part option (coloured body with a window plus a white picture insert), saved presets and a printing guide are included, in English and Czech. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="Lithophane lamp maker, a generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, a two-part option (coloured body with a window plus a white picture insert), saved presets and a printing guide are included, in English and Czech. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators. A second mode makes multi-colour printing blocks (like a multi-colour linocut or relief print): it finds the colours in a picture or photo, makes one mirrored 3D-printable block per colour plus a registration jig, and shows a simulated print.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -13,10 +13,12 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 header{padding:18px clamp(16px,3vw,32px) 10px;position:relative}
-.lang{float:right;display:flex;border:1px solid var(--line);border-radius:10px;padding:3px;margin:0 0 8px 12px;background:var(--panel)}
-.lang button{background:none;border:0;color:var(--ink);font:700 14px Figtree,sans-serif;min-width:44px;height:38px;border-radius:7px;cursor:pointer}
-.lang button[aria-pressed=true]{background:var(--acc);color:#fff}
-.lang button:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
+.tools{float:right;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 8px 12px}
+.lang,.modes{display:flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--panel)}
+.lang button,.modes button{background:none;border:0;color:var(--ink);font:700 14px Figtree,sans-serif;min-width:44px;height:38px;border-radius:7px;cursor:pointer}
+.lang button[aria-pressed=true],.modes button[aria-pressed=true]{background:var(--acc);color:#fff}
+.modes button{padding:0 12px}
+.lang button:focus-visible,.modes button:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
 h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0;font-weight:800}
 header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
 main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:0 clamp(16px,3vw,32px) 24px;max-width:1500px}
@@ -38,7 +40,7 @@ fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 6px}
 fieldset:first-of-type{border-top:0;padding-top:0}
 legend{font-weight:800;font-size:15px;padding:0}
 .row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;min-height:36px}
-.row[hidden]{display:none}
+.row[hidden],.seg[hidden],canvas[hidden]{display:none!important}
 .row label{font-size:14px;color:var(--mute)}
 .row output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px}
@@ -55,7 +57,17 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 .ghost{background:none;border:1.5px dashed var(--line);color:var(--ink)}
 .btn:focus-visible,.seg button:focus-visible,.shapes button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f59a6d;outline-offset:2px}
 #warn{color:var(--acc);font-size:14px;font-weight:600;margin:6px 0 0}
-#stats{font-size:13px;color:var(--mute);margin:8px 0 0}
+#stats,.statp{font-size:13px;color:var(--mute);margin:8px 0 0}
+.warnp{color:var(--acc);font-size:14px;font-weight:600;margin:6px 0 0}
+#sim{position:absolute;right:12px;bottom:12px;width:min(40%,300px);height:auto;border-radius:6px;border:1px solid #fff3;background:#fff}
+.crow{display:grid;grid-template-columns:48px minmax(0,1fr) auto 44px 44px;gap:6px;align-items:center;padding:4px;border-radius:10px}
+.crow.sel{outline:2px solid var(--acc)}
+.crow input[type=color]{width:48px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);cursor:pointer}
+.crow .cn{font-weight:700;font-size:14px;line-height:1.2}.crow small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.crow .pp{display:flex;gap:4px;align-items:center;font-size:13px;min-height:44px}
+.crow button{height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}
+.crow button:disabled{opacity:.35;cursor:default}
+.dlb{margin-top:8px}.sw{width:18px;height:18px;border-radius:5px;border:1px solid #fff9;flex:none}
 #drop.over{border-color:var(--acc)}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .note a,.hint a,#guide a{color:var(--acc)}
@@ -77,9 +89,10 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </head>
 <body>
 <header>
-<div class="lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="cs" aria-pressed="false">CS</button></div>
+<div class="tools"><div class="modes" role="group" aria-label="Mode"><button type="button" data-m="lamp" aria-pressed="true">Lamp</button><button type="button" data-m="blocks" aria-pressed="false">Print blocks</button></div><div class="lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="cs" aria-pressed="false">CS</button></div></div>
 <h1>Lithophane lamp maker</h1>
-<p>Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.</p>
+<p data-mode="lamp">Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.</p>
+<p data-mode="blocks" hidden>Turn a picture with a few colours into 3D-printed printing blocks, one per colour, like a multi-colour linocut. Ink each block and print them one after another on the same spot with the registration jig.</p>
 </header>
 <main>
 <section>
@@ -91,11 +104,13 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </div>
 <span id="status">Loading 3D…</span>
 </div>
+<canvas id="sim" width="300" height="300" hidden aria-label="Simulated print"></canvas>
 <canvas id="lit" width="190" height="190" aria-label="Flat preview of the photo as it glows"></canvas>
 </div>
-<p class="hint">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base. Before printing, read <a href="#guide">the printing guide</a>.</p>
+<p class="hint" data-mode="lamp">Drag to orbit, scroll or pinch to zoom. The inset shows the photo as it glows. The sample picture is a drawn moon; replace it with your own photo. All sizes are in millimetres; the STL is Z-up, standing on its base. Before printing, read <a href="#guide">the printing guide</a>.</p>
+<p class="hint" data-mode="blocks" hidden>Drag to orbit, scroll or pinch to zoom. The 3D view shows the blocks in print order (relief tinted with its ink) and the registration jig; the inset shows the simulated print. The sample picture is a three-colour poster; replace it with your own image or photo. Before printing, read <a href="#guide">the block printing guide</a>.</p>
 </section>
-<aside>
+<aside id="lampAside">
 <fieldset>
 <legend>Presets</legend>
 <div class="row"><label for="preset">Preset</label><select id="preset"></select></div>
@@ -145,9 +160,43 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <p id="stats"></p>
 </fieldset>
 </aside>
+<aside id="bAside" hidden>
+<fieldset>
+<legend>Image</legend>
+<label class="btn ghost" for="file">Choose or drop an image</label>
+<p class="note">Works best with flat-colour artwork or a photo with strong shapes. Every ink colour becomes one printing block.</p>
+<div class="chk"><label><input type="checkbox" id="bPaper" checked> <span>One colour is the paper (gets no block)</span></label></div>
+<div class="chk"><label><input type="checkbox" id="bAuto" checked> <span>Find the number of colours automatically</span></label></div>
+<div id="gBImg"></div>
+</fieldset>
+<fieldset>
+<legend>Colours and print order</legend>
+<div id="bCols"></div>
+<button type="button" class="btn ghost" id="bFind" style="margin-top:8px">Find colours again</button>
+<p class="note">Print from top to bottom: usually light colours first, dark last. Click a swatch to change a colour; the picture is split again by the new colours.</p>
+</fieldset>
+<fieldset>
+<legend>Blocks</legend>
+<div id="gBPlate"></div>
+<div class="chk"><label><input type="checkbox" id="bSquare" checked> <span>Square blocks</span></label><label><input type="checkbox" id="bMirror" checked> <span>Mirror for printing</span></label></div>
+<div class="chk"><label><input type="checkbox" id="bNotch" checked> <span>Corner notch and jig key</span></label><label><input type="checkbox" id="bLabel" checked> <span>Engrave layer number</span></label></div>
+</fieldset>
+<fieldset>
+<legend>Registration jig</legend>
+<div id="gBJig"></div>
+<p class="note">Tape the jig over the paper and drop each block into it face down, notch on the key. Every colour lands in the same place.</p>
+</fieldset>
+<fieldset>
+<legend>Export</legend>
+<div id="bDls"></div>
+<p id="bWarn" class="warnp" role="status"></p>
+<p id="bStats" class="statp"></p>
+</fieldset>
+</aside>
 </main>
 <article id="guide">
 <div data-lang="en">
+<div data-mode="lamp">
 <h2>Printing guide</h2>
 <p>The picture is the wall itself: thin where the photo is light, thick where it is dark, with nothing behind it. How well it shows depends on the filament, the slicer and the light. These numbers are for white PLA; calibrate once for any other filament.</p>
 <div class="cards">
@@ -207,7 +256,48 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </ul></section>
 </div>
 </div>
+<div data-mode="blocks" hidden>
+<h2>Block printing guide</h2>
+<p>Every ink colour gets its own block, raised where that colour prints and mirrored so the print reads the right way. All blocks share the same outline and corner notch, so the registration jig puts every colour in exactly the same place on the paper.</p>
+<div class="cards">
+<section><h3>Picture</h3><ul>
+<li><b>Flat colours work best:</b> artwork, a logo, a poster-style illustration, or a photo with strong shapes.</li>
+<li><b>1 to 5 ink colours.</b> One block gives a single-colour stamp; each extra colour adds a block.</li>
+<li><b>Fine detail:</b> lines thinner than about 0.8 mm print unreliably. Raise Remove specks to clear noise and tiny islands.</li>
+<li><b>The simulated print</b> in the corner of the preview shows the result before you print anything.</li>
+</ul></section>
+<section><h3>Colours and order</h3><ul>
+<li><b>Colours are found automatically;</b> click a swatch to change one, or Find colours again after changing the count.</li>
+<li><b>One colour can be the paper:</b> it gets no block. Turn that off if the paper never shows.</li>
+<li><b>Print light colours first, dark last,</b> the usual order; change it with the arrows.</li>
+<li><b>Overlap</b> spreads each colour slightly under the colours printed after it (0.2–0.5 mm), so a small misalignment never leaves white gaps.</li>
+</ul></section>
+<section><h3>Printing the blocks</h3><ul>
+<li><b>Print flat, relief up,</b> in PLA or PETG: 0.2 mm layers, 3–4 walls and 20 % infill are plenty.</li>
+<li><b>Turn on ironing</b> for top surfaces: a smooth face takes ink evenly.</li>
+<li><b>Relief 2–3 mm</b> keeps the low areas clean of ink.</li>
+<li><b>The layer number</b> is engraved in the bottom margin and reads from above.</li>
+</ul></section>
+<section><h3>Inking</h3><ul>
+<li><b>Roll a thin, even layer</b> of block printing ink (water-based linocut ink, or acrylic paint with retarder) with a brayer.</li>
+<li><b>Dipping works only in a thin film:</b> spread the paint thinly on glass or a plate and dab the block on it. Deep paint fills the low areas and smudges.</li>
+<li><b>Test on scrap paper</b> first and re-ink for every print.</li>
+</ul></section>
+<section><h3>Registration</h3><ul>
+<li><b>Tape the paper to a board</b> and the jig on top of it, so neither moves between colours.</li>
+<li><b>Drop the block in face down,</b> notch on the key, press evenly (hand, spoon or baren), lift straight up.</li>
+<li><b>Let each colour dry</b> before printing the next one.</li>
+<li><b>For a series,</b> mark the jig's corners on the board and line up every new sheet the same way.</li>
+</ul></section>
+<section><h3>Care</h3><ul>
+<li><b>Clean the blocks right after printing:</b> water for water-based ink, a damp cloth for acrylic.</li>
+<li><b>Avoid heat and strong solvents:</b> PLA softens at about 55–60 °C.</li>
+</ul></section>
+</div>
+</div>
+</div>
 <div data-lang="cs" hidden>
+<div data-mode="lamp">
 <h2>Průvodce tiskem</h2>
 <p>Obrázek je samotná stěna: tenká tam, kde je fotka světlá, silná tam, kde je tmavá, a za ní už nic není. Jak dobře bude vidět, závisí na filamentu, sliceru a světle. Uvedené hodnoty platí pro bílé PLA; pro jiný filament jednou zkalibrujte.</p>
 <div class="cards">
@@ -267,6 +357,46 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 </ul></section>
 </div>
 </div>
+<div data-mode="blocks" hidden>
+<h2>Průvodce tiskem štočky</h2>
+<p>Každá barva inkoustu má vlastní štoček, vystouplý tam, kde se ta barva tiskne, a zrcadlově převrácený, aby otisk vyšel správně. Všechny štočky mají stejný obrys a zářez v rohu, takže soutiskový rámeček umístí každou barvu přesně na stejné místo papíru.</p>
+<div class="cards">
+<section><h3>Obrázek</h3><ul>
+<li><b>Nejlépe fungují plné barvy:</b> grafika, logo, plakátová ilustrace nebo fotka s výraznými tvary.</li>
+<li><b>1 až 5 barev.</b> Jeden štoček dá jednobarevné razítko; každá další barva přidá štoček.</li>
+<li><b>Jemné detaily:</b> čáry tenčí než asi 0,8 mm se tisknou nespolehlivě. Zvyšte Odstranit drobnosti, aby zmizel šum a malé ostrůvky.</li>
+<li><b>Simulovaný otisk</b> v rohu náhledu ukáže výsledek ještě před tiskem.</li>
+</ul></section>
+<section><h3>Barvy a pořadí</h3><ul>
+<li><b>Barvy se najdou automaticky;</b> kliknutím na vzorek barvu změníte, po změně počtu použijte Najít barvy znovu.</li>
+<li><b>Jedna barva může být papír:</b> nedostane štoček. Pokud papír nikde neprosvítá, vypněte to.</li>
+<li><b>Tiskněte od světlých barev k tmavým,</b> jak je zvykem; pořadí změníte šipkami.</li>
+<li><b>Přesah</b> rozšíří každou barvu kousek pod barvy tištěné po ní (0,2–0,5 mm), takže malé posunutí nikdy nenechá bílou mezeru.</li>
+</ul></section>
+<section><h3>Tisk štočků</h3><ul>
+<li><b>Tiskněte naplocho, reliéfem nahoru,</b> z PLA nebo PETG: vrstvy 0,2 mm, 3–4 perimetry a 20 % výplně stačí.</li>
+<li><b>Zapněte žehlení</b> horních ploch: hladký povrch bere barvu rovnoměrně.</li>
+<li><b>Reliéf 2–3 mm</b> udrží nižší místa bez barvy.</li>
+<li><b>Číslo vrstvy</b> je vyryté v dolním okraji a čte se shora.</li>
+</ul></section>
+<section><h3>Nanášení barvy</h3><ul>
+<li><b>Naválejte tenkou, rovnoměrnou vrstvu</b> barvy na tisk z výšky (vodou ředitelná linorytová barva nebo akryl se zpomalovačem) válečkem.</li>
+<li><b>Namáčení funguje jen v tenké vrstvě:</b> rozetřete barvu tence na sklo nebo talíř a štoček do ní jen otiskněte. Hluboká barva zaplní nižší místa a rozmaže se.</li>
+<li><b>Nejdřív zkoušejte na odpadový papír</b> a před každým otiskem barvu obnovte.</li>
+</ul></section>
+<section><h3>Soutisk</h3><ul>
+<li><b>Přilepte papír páskou k desce</b> a rámeček na něj, aby se mezi barvami nic nepohnulo.</li>
+<li><b>Vložte štoček lící dolů,</b> zářezem na výstupek, přitlačte rovnoměrně (rukou, lžící nebo baren) a zvedněte kolmo nahoru.</li>
+<li><b>Nechte každou barvu zaschnout,</b> než vytisknete další.</li>
+<li><b>Pro sérii</b> si označte rohy rámečku na desce a každý nový list srovnejte stejně.</li>
+</ul></section>
+<section><h3>Péče</h3><ul>
+<li><b>Štočky umyjte hned po tisku:</b> vodou u vodou ředitelných barev, vlhkým hadříkem u akrylu.</li>
+<li><b>Chraňte je před teplem a silnými rozpouštědly:</b> PLA měkne asi při 55–60 °C.</li>
+</ul></section>
+</div>
+</div>
+</div>
 </article>
 
 <script type="module">
@@ -274,6 +404,47 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 const $ = id => document.getElementById(id);
 /* ---------- language (English text is the key; Czech below) ---------- */
 const CS = {
+"Lamp": "Lampa",
+"Print blocks": "Tiskové štočky",
+"Mode": "Režim",
+"Simulated print": "Simulovaný otisk",
+"Turn a picture with a few colours into 3D-printed printing blocks, one per colour, like a multi-colour linocut. Ink each block and print them one after another on the same spot with the registration jig.": "Proměňte obrázek s několika barvami ve 3D tištěné tiskové štočky, jeden pro každou barvu, jako u vícebarevného linorytu. Každý štoček natřete barvou a otiskněte je postupně na stejné místo pomocí soutiskového rámečku.",
+"Drag to orbit, scroll or pinch to zoom. The 3D view shows the blocks in print order (relief tinted with its ink) and the registration jig; the inset shows the simulated print. The sample picture is a three-colour poster; replace it with your own image or photo. Before printing, read \u003ca href=\"#guide\">the block printing guide\u003c/a>.": "Tažením otáčíte, kolečkem nebo sevřením prstů přibližujete. 3D náhled ukazuje štočky v pořadí tisku (reliéf v barvě inkoustu) a soutiskový rámeček; malý náhled ukazuje simulovaný otisk. Ukázkový obrázek je tříbarevný plakát; nahraďte ho vlastním obrázkem nebo fotkou. Před tiskem si přečtěte \u003ca href=\"#guide\">průvodce tiskem štočky\u003c/a>.",
+"Image": "Obrázek",
+"Choose or drop an image": "Vyberte nebo přetáhněte obrázek",
+"Works best with flat-colour artwork or a photo with strong shapes. Every ink colour becomes one printing block.": "Nejlépe funguje grafika s plnými barvami nebo fotka s výraznými tvary. Každá barva inkoustu se stane jedním tiskovým štočkem.",
+"One colour is the paper (gets no block)": "Jedna barva je papír (nemá štoček)",
+"Find the number of colours automatically": "Najít počet barev automaticky",
+"Ink colours (blocks)": "Barvy (štočky)",
+"Colour tolerance": "Tolerance barev",
+"Remove specks (mm)": "Odstranit drobnosti (mm)",
+"Overlap (mm)": "Přesah (mm)",
+"Colours and print order": "Barvy a pořadí tisku",
+"Find colours again": "Najít barvy znovu",
+"Print from top to bottom: usually light colours first, dark last. Click a swatch to change a colour; the picture is split again by the new colours.": "Tiskněte shora dolů: obvykle nejdřív světlé barvy, tmavé nakonec. Kliknutím na vzorek barvu změníte; obrázek se podle nových barev rozdělí znovu.",
+"Blocks": "Štočky",
+"Picture width": "Šířka obrázku",
+"Margin": "Okraj",
+"Base thickness": "Tloušťka podložky",
+"Relief height": "Výška reliéfu",
+"Square blocks": "Čtvercové štočky",
+"Mirror for printing": "Zrcadlit pro tisk",
+"Corner notch and jig key": "Zářez v rohu a výstupek v rámečku",
+"Engrave layer number": "Vyrýt číslo vrstvy",
+"Registration jig": "Soutiskový rámeček",
+"Jig wall": "Šířka rámečku",
+"Jig height": "Výška rámečku",
+"Tape the jig over the paper and drop each block into it face down, notch on the key. Every colour lands in the same place.": "Přilepte rámeček páskou na papír a každý štoček do něj vložte lící dolů, zářezem na výstupek. Každá barva pak dopadne na stejné místo.",
+"Colour": "Barva",
+"Paper": "Papír",
+"Block {0}": "Štoček {0}",
+"Print earlier": "Tisknout dříve",
+"Print later": "Tisknout později",
+"Download block {0}": "Stáhnout štoček {0}",
+"Download registration jig": "Stáhnout soutiskový rámeček",
+"A colour covers almost nothing; use fewer colours or pick it by hand.": "Některá barva skoro nic nepokrývá; použijte méně barev nebo ji zvolte ručně.",
+"The margin is too small for the layer number.": "Okraj je na číslo vrstvy příliš malý.",
+"Blocks: {0}, each {1} × {2} mm, {3} mm thick · jig {4} × {5} mm": "Štočků: {0}, každý {1} × {2} mm, tloušťka {3} mm · rámeček {4} × {5} mm",
 "Lithophane lamp maker": "Generátor litofánových lamp",
 "Upload a portrait. It becomes a relief in the wall of a bowl, cylinder, vase or flat frame: thick where the photo is dark, thin where it is light. Put a light inside or behind it and the face appears.": "Nahrajte portrét. Stane se z něj reliéf ve stěně misky, válce, vázy nebo plochého rámečku: silný tam, kde je fotka tmavá, tenký tam, kde je světlá. Dejte dovnitř nebo za něj světlo a obličej se objeví.",
 "Daylight": "Denní světlo",
@@ -497,7 +668,7 @@ function loadFile(f) {
     const c = document.createElement('canvas');
     c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
     c.getContext('2d', {willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
-    URL.revokeObjectURL(url); srcCanvas = c; userPhoto = true; schedule();
+    URL.revokeObjectURL(url); srcCanvas = c; userPhoto = true; bImgDirty=true; bPalDirty=true; schedule(); bSchedule();
   };
   img.onerror = () => { $('warn').textContent = tr('That file could not be read as an image.'); };
   img.src = url;
@@ -507,6 +678,11 @@ const drop = $('drop');
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
+for (const l of document.querySelectorAll('#bAside label[for=file]')){
+  l.addEventListener('dragover', e => { e.preventDefault(); l.classList.add('over'); });
+  l.addEventListener('dragleave', () => l.classList.remove('over'));
+  l.addEventListener('drop', e => { e.preventDefault(); l.classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
+}
 $('stage').addEventListener('dragover', e => e.preventDefault());
 $('stage').addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
 
@@ -915,6 +1091,7 @@ function readParams(){
 let mesh=null, timer=0, view=null, lastForm='';
 function schedule(){ showVals(); clearTimeout(timer); $('status').textContent=tr('Updating…'); timer=setTimeout(update,180); }
 function update(){
+  if (appMode!=='lamp') return;
   if (!srcCanvas) srcCanvas=sampleMoon();
   const p=readParams();
   processImage(); drawLit(p);
@@ -990,7 +1167,7 @@ function applySettings(vals){
 function loadPhoto(url){
   return new Promise(res=>{ const img=new Image(); img.onload=()=>{
     const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
-    c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0); srcCanvas=c; userPhoto=true; res(true); };
+    c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0); srcCanvas=c; userPhoto=true; bImgDirty=true; bPalDirty=true; res(true); };
     img.onerror=()=>res(false); img.src=url; });
 }
 async function applyPreset(pr){
@@ -1041,9 +1218,325 @@ $('pFile').addEventListener('change',async e=>{
 });
 fillPresets();
 
+/* ====================== PRINT BLOCKS MODE ====================== */
+// Each ink colour of the picture becomes one flat printing block (raised where that colour
+// prints, mirrored), all with the same outline and a corner notch, plus a registration jig.
+let appMode='lamp';
+const BGROUPS = {
+  gBImg: [
+    ['bN','Ink colours (blocks)',1,6,1,3],
+    ['bTol','Colour tolerance',10,90,1,40],
+    ['bSmooth','Smoothing',0,4,1,1],
+    ['bSpeck','Remove specks (mm)',0,5,0.1,1],
+    ['bTrap','Overlap (mm)',0,1,0.05,0.3]],
+  gBPlate: [
+    ['bW','Picture width',30,250,1,100],
+    ['bMargin','Margin',3,20,0.5,8],
+    ['bBase','Base thickness',2,8,0.5,4],
+    ['bRelief','Relief height',1,5,0.1,2.5],
+    ['bRes','Detail (mm)',0.2,1,0.05,0.35]],
+  gBJig: [
+    ['bJigWall','Jig wall',5,25,1,10],
+    ['bJigH','Jig height',2,8,0.5,3],
+    ['bClr','Fit clearance',0.1,0.8,0.05,0.3]]
+};
+for (const [g, list] of Object.entries(BGROUPS)) {
+  $(g).innerHTML = list.map(([id,l,mi,ma,st,v]) =>
+    `<div class="row"><label for="${id}">${l}</label><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"><output id="${id}o"></output></div>`).join('');
+}
+const bShowVals=()=>{ for (const l of Object.values(BGROUPS)) for (const [id] of l) $(id+'o').textContent=$(id).value; };
+
+let bImg=null, bw=0, bh=0;      // smoothed RGB of the working image
+let bPal=[];                    // [{c:[r,g,b], paper:bool, share}] in print order
+let bLab=null, bMasks=[], bMMpx=1, bTimer=0, bPalDirty=true, bSel=-1;
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const luma=c=>(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255;
+const cdist=(a,b)=>{ const r=(a[0]+b[0])/2, dr=a[0]-b[0], dg=a[1]-b[1], db=a[2]-b[2]; return (2+r/256)*dr*dr+4*dg*dg+(2+(255-r)/256)*db*db; };
+
+let bSampleC=null;
+function bSample(){ // flat-colour poster: sun over hills, three inks on white paper
+  if (bSampleC) return bSampleC;
+  const c=document.createElement('canvas'); c.width=c.height=480; const x=c.getContext('2d');
+  x.fillStyle='#fbfaf5'; x.fillRect(0,0,480,480);
+  x.fillStyle='#f2b632'; x.beginPath(); x.arc(320,170,90,0,7); x.fill();
+  x.fillStyle='#d9483b'; x.beginPath(); x.moveTo(0,330); x.bezierCurveTo(120,220,230,250,300,320); x.bezierCurveTo(360,270,420,260,480,300); x.lineTo(480,480); x.lineTo(0,480); x.fill();
+  x.fillStyle='#1f3a5a'; x.beginPath(); x.moveTo(0,400); x.bezierCurveTo(140,330,300,420,480,370); x.lineTo(480,480); x.lineTo(0,480); x.fill();
+  x.strokeStyle='#1f3a5a'; x.lineWidth=7; x.lineCap='round';
+  for (const [bx,by] of [[110,110],[160,85],[205,120]]){ x.beginPath(); x.moveTo(bx-18,by); x.quadraticCurveTo(bx-9,by-12,bx,by); x.quadraticCurveTo(bx+9,by-12,bx+18,by); x.stroke(); }
+  return bSampleC=c;
+}
+function bPrepare(){
+  const src=userPhoto?srcCanvas:bSample(), k=Math.min(1,500/Math.max(src.width,src.height));
+  const w=Math.max(8,Math.round(src.width*k)), h=Math.max(8,Math.round(src.height*k));
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, img=new Float32Array(w*h*3);
+  for (let i=0;i<w*h;i++){ img[i*3]=d[i*4]; img[i*3+1]=d[i*4+1]; img[i*3+2]=d[i*4+2]; }
+  const r=num('bSmooth')|0;
+  if (r>0) for (let ch=0;ch<3;ch++) for (let pass=0;pass<2;pass++){
+    const t=new Float32Array(w*h);
+    for (let y=0;y<h;y++) for (let xx=0;xx<w;xx++){ let s=0,n=0; for(let j=-r;j<=r;j++){const q=xx+j; if(q>=0&&q<w){s+=img[(y*w+q)*3+ch];n++;}} t[y*w+xx]=s/n; }
+    for (let y=0;y<h;y++) for (let xx=0;xx<w;xx++){ let s=0,n=0; for(let j=-r;j<=r;j++){const q=y+j; if(q>=0&&q<h){s+=t[q*w+xx];n++;}} img[(y*w+xx)*3+ch]=s/n; }
+  }
+  bImg=img; bw=w; bh=h;
+}
+// Pixels in flat areas (no edge nearby). Blurred or anti-aliased edges and JPEG ringing make
+// in-between shades that are no real ink; the automatic colour count looks only at flat pixels.
+function bFlat(){
+  const n=bw*bh, f=new Uint8Array(n), D=2; let cnt=0;
+  for (let y=0;y<bh;y++) for (let x=0;x<bw;x++){ const i=y*bw+x; let m=0;
+    for (const [dx,dy] of [[D,0],[-D,0],[0,D],[0,-D],[D,D],[-D,-D],[D,-D],[-D,D]]){ const xx=Math.min(bw-1,Math.max(0,x+dx)), yy=Math.min(bh-1,Math.max(0,y+dy)), j=yy*bw+xx;
+      for (let c=0;c<3;c++) m=Math.max(m,Math.abs(bImg[i*3+c]-bImg[j*3+c])); }
+    if (m<28){ f[i]=1; cnt++; } }
+  return cnt>n*0.2 ? f : null;
+}
+function bKmeans(k,mask){
+  const n=bw*bh, step=Math.max(1,Math.floor(n/20000)), pts=[];
+  for (let i=0;i<n;i+=step) if (!mask||mask[i]) pts.push([bImg[i*3],bImg[i*3+1],bImg[i*3+2]]);
+  let seed=12345; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const C=[pts[Math.floor(rnd()*pts.length)].slice()];
+  while (C.length<k){ // k-means++ seeding
+    const d=pts.map(p=>Math.min(...C.map(c=>cdist(p,c)))), tot=d.reduce((a,b)=>a+b,0)||1;
+    let r=rnd()*tot, i=0; while (i<d.length-1 && (r-=d[i])>0) i++;
+    C.push(pts[i].slice());
+  }
+  for (let it=0;it<15;it++){
+    const S=C.map(()=>[0,0,0,0]);
+    for (const p of pts){ let b=0,bd=Infinity; C.forEach((c,j)=>{const dd=cdist(p,c); if(dd<bd){bd=dd;b=j;}}); const s=S[b]; s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];s[3]++; }
+    S.forEach((s,j)=>{ if (s[3]) C[j]=[s[0]/s[3],s[1]/s[3],s[2]/s[3]]; });
+  }
+  return C.sort((a,b)=>luma(b)-luma(a)); // light first = usual print order
+}
+function bShares(C,mask){ // share of the picture nearest to each colour
+  const n=bw*bh, step=Math.max(1,Math.floor(n/30000)), cnt=new Array(C.length).fill(0); let tot=0;
+  for (let i=0;i<n;i+=step){ if (mask&&!mask[i]) continue; const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]]; let b=0,bd=Infinity; C.forEach((c,j)=>{const d=cdist(p,c); if(d<bd){bd=d;b=j;}}); cnt[b]++; tot++; }
+  return cnt.map(c=>c/tot);
+}
+// Photos and JPEGs have many shades of each colour: start with too many colours, then merge
+// the ones closer than the tolerance and fold away colours that cover almost nothing.
+function bAutoColours(maxInks,paper){
+  const F=bFlat(); let C=bKmeans(10,F), S=bShares(C,F);
+  const dist=(a,b)=>Math.sqrt(cdist(a,b)/9);
+  const mergeAt=(i,j)=>{ const w=S[i]+S[j]||1; C[i]=C[i].map((v,k)=>(v*S[i]+C[j][k]*S[j])/w); S[i]+=S[j]; C.splice(j,1); S.splice(j,1); };
+  const closest=()=>{ let bi=0,bj=1,bd=Infinity; for (let i=0;i<C.length;i++) for (let j=i+1;j<C.length;j++){ const d=dist(C[i],C[j]); if(d<bd){bd=d;bi=i;bj=j;} } return [bi,bj,bd]; };
+  for (;;){ // fold away tiny colours
+    const t=S.findIndex(v=>v<0.012); if (t<0||C.length<=2) break;
+    let bj=-1,bd=Infinity; C.forEach((c,j)=>{ if(j!==t){ const d=dist(c,C[t]); if(d<bd){bd=d;bj=j;} } });
+    mergeAt(Math.min(t,bj),Math.max(t,bj));
+  }
+  const tol=num('bTol');
+  while (C.length>1){ const [i,j,d]=closest(); if (d>=tol) break; mergeAt(i,j); }
+  // a small colour lying between two bigger ones is a blend at their border: fold it away
+  for (let again=true; again && C.length>2;){ again=false;
+    for (let t=0;t<C.length && !again;t++){ if (S[t]>0.06) continue;
+      for (let a=0;a<C.length && !again;a++) for (let b=a+1;b<C.length && !again;b++){
+        if (a===t||b===t||S[a]<S[t]||S[b]<S[t]) continue;
+        const ab=C[b].map((v,k)=>v-C[a][k]), at=C[t].map((v,k)=>v-C[a][k]), L2=ab.reduce((s,v)=>s+v*v,0)||1;
+        const u=at.reduce((s,v,k)=>s+v*ab[k],0)/L2; if (u<0.1||u>0.9) continue;
+        const off=Math.hypot(...at.map((v,k)=>v-u*ab[k]));
+        if (off<Math.max(18,tol*0.6)){ const j=u<0.5?a:b; mergeAt(Math.min(t,j),Math.max(t,j)); again=true; }
+      } } }
+  while (C.length>maxInks+(paper?1:0)){ const [i,j]=closest(); mergeAt(i,j); }
+  return {C,S};
+}
+function bFindColours(){
+  const paper=$('bPaper').checked, auto=$('bAuto').checked;
+  let C,S;
+  if (auto){ ({C,S}=bAutoColours(6,paper)); if (C.length<(paper?2:1)) ({C,S}={C:bKmeans(paper?2:1),S:null}); }
+  else C=bKmeans((num('bN')|0)+(paper?1:0));
+  S=S||bShares(C);
+  // background (paper): a near-white colour that covers a fair part, else the most common colour
+  let pi=-1;
+  if (paper){
+    let best=-1;
+    C.forEach((c,j)=>{ if (luma(c)>0.82 && Math.max(...c)-Math.min(...c)<45 && S[j]>0.03 && (best<0||luma(c)>luma(C[best]))) best=j; });
+    pi=best>=0?best:S.indexOf(Math.max(...S));
+  }
+  const inks=C.map((c,j)=>j).filter(j=>j!==pi).sort((a,b)=>luma(C[b])-luma(C[a])); // light first
+  bPal=[...(pi>=0?[pi]:[]),...inks].map(j=>({c:C[j],paper:j===pi,share:0}));
+  if (auto) $('bN').value=Math.max(1,inks.length);
+  bPalDirty=false; bSel=-1;
+}
+function bAssign(){
+  const n=bw*bh, lab=new Uint8Array(n), P=bPal.map(p=>p.c);
+  for (let i=0;i<n;i++){ const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]]; let b=0,bd=Infinity; for (let j=0;j<P.length;j++){ const d=cdist(p,P[j]); if(d<bd){bd=d;b=j;} } lab[i]=b; }
+  // edge pixels: a blend of two colours can land on a third one (orange between red and white
+  // reads as yellow). Keep an edge pixel's colour only if it is also found in flat areas nearby.
+  const F=bFlat();
+  if (F){ const R=6, has=new Uint8Array(P.length);
+    const lab0=lab.slice();
+    for (let y=0;y<bh;y++) for (let x=0;x<bw;x++){ const i=y*bw+x; if (F[i]) continue;
+      has.fill(0); let any=false;
+      for (let yy=Math.max(0,y-R);yy<=Math.min(bh-1,y+R);yy++) for (let xx=Math.max(0,x-R);xx<=Math.min(bw-1,x+R);xx++){ const j=yy*bw+xx; if (F[j]){ has[lab0[j]]=1; any=true; } }
+      if (!any||has[lab0[i]]) continue;
+      const p=[bImg[i*3],bImg[i*3+1],bImg[i*3+2]]; let b=lab0[i],bd=Infinity;
+      for (let j=0;j<P.length;j++) if (has[j]){ const d=cdist(p,P[j]); if(d<bd){bd=d;b=j;} }
+      lab[i]=b; }
+  }
+  // merge specks: connected areas smaller than the limit take the colour around them
+  const minA=Math.round((num('bSpeck')/bMMpx)**2);
+  if (minA>1){
+    const seen=new Int32Array(n).fill(-1), q=new Int32Array(n);
+    for (let s=0;s<n;s++){ if (seen[s]>=0) continue;
+      const L=lab[s]; let h=0,t=0; q[t++]=s; seen[s]=s; const cnt=new Array(P.length).fill(0);
+      while (h<t){ const v=q[h++], x=v%bw, y=(v-x)/bw;
+        for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=bw||yy>=bh) continue; const u=yy*bw+xx;
+          if (lab[u]===L){ if (seen[u]<0){ seen[u]=s; q[t++]=u; } } else cnt[lab[u]]++; } }
+      if (t<minA){ let best=-1,bc=0; cnt.forEach((c,j)=>{ if(c>bc){bc=c;best=j;} }); if (best>=0) for (let k=0;k<t;k++) lab[q[k]]=best; }
+    }
+  }
+  bLab=lab;
+  const cnt=new Array(P.length).fill(0); for (const l of lab) cnt[l]++;
+  bPal.forEach((p,j)=>p.share=cnt[j]/n);
+  // masks per colour, spread by the overlap under every colour printed after it
+  const trap=Math.round(num('bTrap')/bMMpx), last=bPal.map((p,j)=>j).filter(j=>!bPal[j].paper).pop();
+  bMasks=bPal.map((p,j)=>{
+    if (p.paper) return null;
+    let m=new Uint8Array(n); for (let i=0;i<n;i++) m[i]=lab[i]===j?1:0;
+    if (j!==last) for (let r=0;r<trap;r++){ const o=m.slice(); for (let y=0;y<bh;y++) for (let x=0;x<bw;x++){ const i=y*bw+x; if (o[i]) continue;
+      if ((x>0&&o[i-1])||(x<bw-1&&o[i+1])||(y>0&&o[i-bw])||(y<bh-1&&o[i+bw])) m[i]=1; } }
+    return m;
+  });
+}
+function bMaskAt(m,u,v){ // bilinear, 0..1
+  const x=Math.min(bw-1,Math.max(0,u*(bw-1))), y=Math.min(bh-1,Math.max(0,v*(bh-1)));
+  const x0=x|0,y0=y|0,x1=Math.min(bw-1,x0+1),y1=Math.min(bh-1,y0+1),fx=x-x0,fy=y-y0;
+  return (m[y0*bw+x0]*(1-fx)+m[y0*bw+x1]*fx)*(1-fy)+(m[y1*bw+x0]*(1-fx)+m[y1*bw+x1]*fx)*fy;
+}
+function bDims(){
+  const iw=num('bW'), ih=iw*bh/bw, mg=num('bMargin');
+  let W=iw+2*mg, H=ih+2*mg;
+  if ($('bSquare').checked) W=H=Math.max(W,H);
+  return {iw,ih,mg,W,H,ox:(W-iw)/2,oy:(H-ih)/2,notch:Math.min(6,mg-1)};
+}
+const DIGITS={};
+function digitMask(t){ // small bitmap of the layer number for engraving
+  if (DIGITS[t]) return DIGITS[t];
+  const c=document.createElement('canvas'); c.width=64; c.height=64; const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#000'; x.fillRect(0,0,64,64); x.fillStyle='#fff'; x.font='bold 56px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,32,36);
+  const d=x.getImageData(0,0,64,64).data, m=new Uint8Array(64*64); for (let i=0;i<m.length;i++) m[i]=d[i*4]>128?1:0;
+  return DIGITS[t]=m;
+}
+function bBlock(j,res){
+  const D=bDims(), base=num('bBase'), rel=num('bRelief'), mir=$('bMirror').checked, m=bMasks[j];
+  const nx=Math.max(8,Math.round(D.W/res)+1), ny=Math.max(8,Math.round(D.H/res)+1), dx=D.W/(nx-1), dy=D.H/(ny-1);
+  const order=bPal.slice(0,j+1).filter(p=>!p.paper).length;
+  const lbl=$('bLabel').checked && D.mg>=4 ? digitMask(String(order)) : null, ls=Math.min(D.mg-1.5,8);
+  const notch=$('bNotch').checked ? D.notch+res : 0; // cut a little over the key size
+  const hgt=(x,y)=>{
+    let u=(x-D.ox)/D.iw; const v=(D.H-y-D.oy)/D.ih;
+    if (mir) u=1-u;
+    if (u>=0&&u<=1&&v>=0&&v<=1) return bMaskAt(m,u,v)>=0.5 ? base+rel : base;
+    if (lbl){ // number in the bottom-right margin corner, read from above
+      const lx=(x-(D.W-0.75-ls))/ls, ly=1-(y-0.75)/ls;
+      if (lx>=0&&lx<1&&ly>=0&&ly<1 && lbl[Math.floor(ly*64)*64+Math.floor(lx*64)]) return base-0.6;
+    }
+    return base;
+  };
+  return shell(ny,nx,false,(s,i,jj)=>{ const x=jj*dx, y=D.H-i*dy, z=s?0:hgt(x,y); return [x,y,z,z]; },
+    notch?(i,jj)=>(jj+0.5)*dx<notch && D.H-(i+0.5)*dy>D.H-notch:null);
+}
+function bJig(){
+  const D=bDims(), c=num('bClr'), w=num('bJigWall'), h=num('bJigH'), n=$('bNotch').checked?D.notch:0;
+  const oW=D.W+2*c, oH=D.H+2*c;
+  // the key sits in the opening's top-right corner: blocks go in face down, which mirrors the notch
+  const xs=[0,w,w+oW-n,w+oW,2*w+oW].filter((v,i,a)=>i===0||v>a[i-1]), ys=[0,w,w+oH-n,w+oH,2*w+oH].filter((v,i,a)=>i===0||v>a[i-1]);
+  const yd=ys.slice().reverse(); // rows run top to bottom
+  return shell(yd.length,xs.length,false,(s,i,j)=>[xs[j],yd[i],s?0:h,h],(i,j)=>{
+    const cx=(xs[j]+xs[j+1])/2, cy=(yd[i]+yd[i+1])/2;
+    const inOpen=cx>w&&cx<w+oW&&cy>w&&cy<w+oH, inKey=cx>w+oW-n&&cy>w+oH-n;
+    return inOpen&&!inKey;
+  });
+}
+function bDrawSim(){
+  const cv=$('sim'), x=cv.getContext('2d'), W=300, H=Math.round(300*bh/bw);
+  cv.width=W; cv.height=H; const im=x.createImageData(W,H);
+  const paper=bPal.find(p=>p.paper)?.c||[255,255,255];
+  for (let y=0;y<H;y++) for (let xx=0;xx<W;xx++){
+    const u=xx/(W-1), v=y/(H-1); let c=paper;
+    bPal.forEach((p,j)=>{ if (!p.paper && bMaskAt(bMasks[j],u,v)>=0.5) c=p.c; });
+    const o=(y*W+xx)*4; im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=255;
+  }
+  x.putImageData(im,0,0);
+}
+function bRenderCols(){
+  const inks=bPal.map((p,j)=>j).filter(j=>!bPal[j].paper);
+  $('bCols').innerHTML=bPal.map((p,j)=>`<div class="crow${bSel===j?' sel':''}" data-j="${j}">
+    <input type="color" value="${hex(p.c)}" aria-label="${esc(tr('Colour'))} ${j+1}" data-act="col">
+    <span class="cn">${p.paper?esc(tr('Paper')):esc(tr('Block {0}',inks.indexOf(j)+1))}<small>${Math.round(p.share*100)} %</small></span>
+    <label class="pp"><input type="radio" name="bpaper" ${p.paper?'checked':''} data-act="paper" ${$('bPaper').checked?'':'disabled'}> ${esc(tr('Paper'))}</label>
+    <button type="button" data-act="up" aria-label="${esc(tr('Print earlier'))}" ${j===0?'disabled':''}>↑</button>
+    <button type="button" data-act="down" aria-label="${esc(tr('Print later'))}" ${j===bPal.length-1?'disabled':''}>↓</button></div>`).join('');
+  $('bDls').innerHTML=inks.map((j,k)=>`<button type="button" class="btn primary dlb" data-j="${j}"><span class="sw" style="background:${hex(bPal[j].c)}"></span>${esc(tr('Download block {0}',k+1))}</button>`).join('')
+    +`<button type="button" class="btn ghost dlb" data-j="jig">${esc(tr('Download registration jig'))}</button>`;
+}
+$('bCols').addEventListener('input',e=>{
+  const row=e.target.closest('.crow'); if (!row) return; const j=+row.dataset.j;
+  if (e.target.dataset.act==='col'){ bPal[j].c=unhex(e.target.value); bSchedule(); }
+  if (e.target.dataset.act==='paper'){ bPal.forEach((p,k)=>p.paper=k===j); bSchedule(); }
+});
+$('bCols').addEventListener('click',e=>{
+  const b=e.target.closest('button'), row=e.target.closest('.crow'); if (!row) return; const j=+row.dataset.j;
+  if (b?.dataset.act==='up'&&j>0){ [bPal[j-1],bPal[j]]=[bPal[j],bPal[j-1]]; bSel=j-1; bSchedule(); }
+  else if (b?.dataset.act==='down'&&j<bPal.length-1){ [bPal[j+1],bPal[j]]=[bPal[j],bPal[j+1]]; bSel=j+1; bSchedule(); }
+});
+$('bDls').addEventListener('click',e=>{
+  const b=e.target.closest('.dlb'); if (!b||!bMasks.length) return;
+  if (b.dataset.j==='jig') return saveFile('registration-jig.stl',new Blob([stl(bJig())],{type:'model/stl'}),$('bWarn'));
+  const j=+b.dataset.j, k=bPal.slice(0,j+1).filter(p=>!p.paper).length;
+  saveFile(`block-${k}-${hex(bPal[j].c).slice(1)}.stl`,new Blob([stl(bBlock(j,num('bRes')))],{type:'model/stl'}),$('bWarn'));
+});
+function bSchedule(full){ bShowVals(); if (full) bImgDirty=true; clearTimeout(bTimer); $('status').textContent=tr('Updating…'); bTimer=setTimeout(bUpdate,150); }
+let bImgDirty=true;
+function bUpdate(){
+  if (appMode!=='blocks') return;
+  if (!srcCanvas) srcCanvas=sampleMoon();
+  if (bImgDirty){ bPrepare(); bImgDirty=false; }
+  if (bPalDirty || !bPal.length) bFindColours();
+  bMMpx=num('bW')/bw;
+  bAssign(); bRenderCols(); bDrawSim();
+  const D=bDims(), inks=bPal.filter(p=>!p.paper).length;
+  const warn=[];
+  if (bPal.some(p=>!p.paper&&p.share<0.002)) warn.push(tr('A colour covers almost nothing; use fewer colours or pick it by hand.'));
+  if ($('bLabel').checked && D.mg<4) warn.push(tr('The margin is too small for the layer number.'));
+  $('bWarn').textContent=warn.join(' ');
+  $('bStats').textContent=tr('Blocks: {0}, each {1} × {2} mm, {3} mm thick · jig {4} × {5} mm',inks,D.W.toFixed(0),D.H.toFixed(0),(num('bBase')+num('bRelief')).toFixed(1),(D.W+2*num('bClr')+2*num('bJigWall')).toFixed(0),(D.H+2*num('bClr')+2*num('bJigWall')).toFixed(0));
+  if (view?.blocks){ // coarse preview meshes; downloads use the full detail
+    const pr=Math.max(num('bRes'),0.6), parts=bPal.map((p,j)=>p.paper?null:{m:bBlock(j,pr),c:p.c}).filter(Boolean);
+    parts.push({m:bJig(),c:null,jig:true});
+    view.blocks(parts,D,num('bBase'));
+  }
+  bShowVals();
+  $('status').textContent=tr(view?'Ready':'Loading 3D…');
+}
+document.getElementById('bAside').addEventListener('input',e=>{
+  const id=e.target.id;
+  if (!id || e.target.closest('#bCols')) return;
+  if (id==='bN'||id==='bPaper'||id==='bAuto'||id==='bTol') bPalDirty=true;
+  if (id==='bN') $('bAuto').checked=false;
+  bSyncAuto();
+  bSchedule(id==='bSmooth');
+});
+$('bFind').addEventListener('click',()=>{ bPalDirty=true; bSchedule(); });
+function bSyncAuto(){ const a=$('bAuto').checked; $('bTol').closest('.row').hidden=!a; }
+bSyncAuto();
+function setAppMode(m){
+  appMode=m==='blocks'?'blocks':'lamp';
+  try { localStorage.setItem('lithophane-mode',appMode); } catch {}
+  for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',b.dataset.m===appMode);
+  for (const d of document.querySelectorAll('[data-mode]')) d.hidden=d.dataset.mode!==appMode;
+  $('lampAside').hidden=appMode!=='lamp'; $('bAside').hidden=appMode!=='blocks';
+  $('lit').hidden=appMode!=='lamp'; $('sim').hidden=appMode!=='blocks'; document.querySelector('.seg').hidden=appMode!=='lamp';
+  view?.setMode(appMode);
+  if (appMode==='blocks') bSchedule(); else { lastForm=''; schedule(); }
+}
+for (const b of document.querySelectorAll('.modes button')) b.addEventListener('click',()=>setAppMode(b.dataset.m));
+/* ==================== end of print blocks mode ==================== */
+
 /* ---------- language switch ---------- */
-const I18N=[...document.querySelectorAll('h1,header>p,.seg button,.hint,legend,label[for],select:not(#preset) option,.note,button.btn,.chk span')].map(el=>[el,el.innerHTML.trim()]);
-const ARIA=[['.seg','Preview lighting'],['#lit','Flat preview of the photo as it glows'],['#forms','Shape'],['.lang','Language']];
+const I18N=[...document.querySelectorAll('h1,header>p,.seg button,.modes button,.hint,legend,label[for],select:not(#preset) option,.note,button.btn,.chk span')].map(el=>[el,el.innerHTML.trim()]);
+const ARIA=[['.seg','Preview lighting'],['.modes','Mode'],['#sim','Simulated print'],['#lit','Flat preview of the photo as it glows'],['#forms','Shape'],['.lang','Language']];
 function setLang(l){
   lang=l==='cs'?'cs':'en';
   try { localStorage.setItem('lithophane-lang',lang); } catch {}
@@ -1053,7 +1546,8 @@ function setLang(l){
   $('pname').placeholder=tr('Name, e.g. Grandma cylinder');
   for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed',b.dataset.l===lang);
   for (const d of document.querySelectorAll('[data-lang]')) d.hidden=d.dataset.lang!==lang;
-  renderForms(); applyForm(); fillPresets($('preset').value); schedule();
+  renderForms(); applyForm(); fillPresets($('preset').value);
+  if (appMode==='blocks'){ for (const d of document.querySelectorAll('[data-mode]')) d.hidden=d.dataset.mode!==appMode; bSchedule(); } else schedule();
 }
 for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click',()=>setLang(b.dataset.l));
 
@@ -1066,7 +1560,9 @@ $('mDay').addEventListener('click',()=>setMode(false));
 $('form').addEventListener('input', applyForm);
 
 setLang(lang);
-update();
+let startMode='lamp'; try { startMode=location.hash==='#blocks'?'blocks':(localStorage.getItem('lithophane-mode')||'lamp'); } catch {}
+setAppMode(startMode);
+bShowVals();
 
 import('three').then(async THREE=>{
   const {OrbitControls}=await import('three/addons/controls/OrbitControls.js');
@@ -1089,6 +1585,9 @@ import('three').then(async THREE=>{
     g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
   const obj=new THREE.Mesh(new THREE.BufferGeometry(),glow), ins=new THREE.Mesh(new THREE.BufferGeometry(),glow);
   for (const o of [obj,ins]){ o.rotation.x=-Math.PI/2; scene.add(o); }
+  const bGroup=new THREE.Group(); bGroup.rotation.x=-Math.PI/2; bGroup.visible=false; scene.add(bGroup);
+  const bMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,metalness:0});
+  let bKey='';
   let cur=null;
   const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
   const ro=new ResizeObserver(size); ro.observe(stage); size();
@@ -1105,13 +1604,38 @@ import('three').then(async THREE=>{
     look(){
       const two=!!cur?.insert;
       day.color.set(two?$('bodyCol').value:0xefe9df);
-      ins.visible=two;
+      ins.visible=two&&appMode==='lamp';
       ins.position.z = two&&$('explode').checked ? cur.size*0.12 : 0;
     },
-    mode(on){ obj.material=on?glow:day; ins.material=on?glow:white; scene.background=new THREE.Color(on?0x0d0a08:0x3a332d); }
+    blocks(parts,D,base){
+      for (const c of [...bGroup.children]){ c.geometry.dispose(); bGroup.remove(c); }
+      // lay the parts out in a grid, in print order, the jig last
+      const gap=12, J=D.W+2*(num('bClr')+num('bJigWall')), cell=Math.max(J,D.H+2*(num('bClr')+num('bJigWall')))+gap;
+      const cols=Math.ceil(Math.sqrt(parts.length)), rows=Math.ceil(parts.length/cols);
+      const total=cols*cell, tall=rows*cell;
+      parts.forEach((pt,k)=>{
+        const cx=(k%cols+0.5)*cell-total/2, cy=tall/2-(Math.floor(k/cols)+0.5)*cell;
+        const g=toGeo(pt.m), n=pt.m.th.length, col=new Float32Array(n*3), ink=(pt.c||[150,155,165]).map(v=>v/255);
+        for (let i=0;i<n;i++){ const t=pt.m.th[i], c= pt.jig ? [0.55,0.58,0.63] : t>base+0.01 ? ink : t<base-0.01 ? [0.45,0.43,0.41] : [0.85,0.83,0.8];
+          col[i*3]=c[0]; col[i*3+1]=c[1]; col[i*3+2]=c[2]; }
+        g.setAttribute('color',new THREE.BufferAttribute(col,3));
+        const me=new THREE.Mesh(g,bMat); const w=pt.jig?J:D.W, h=pt.jig?D.H+2*(num('bClr')+num('bJigWall')):D.H;
+        me.position.set(cx-w/2,cy-h/2,0); bGroup.add(me);
+      });
+      const key=parts.length+'|'+D.W.toFixed(0)+'|'+D.H.toFixed(0);
+      if (key!==bKey){ bKey=key; const r=0.5*Math.hypot(total,tall), f=THREE.MathUtils.degToRad(cam.fov)/2, fh=Math.atan(Math.tan(f)*cam.aspect);
+        const d=r/Math.sin(Math.min(f,fh))*1.02; ctl.target.set(0,0,0); cam.position.set(0,d*0.62,d*0.78); }
+    },
+    setMode(m){
+      const L=m==='lamp'; obj.visible=L; ins.visible=L&&!!cur?.insert; bGroup.visible=!L;
+      if (L){ view.mode(lamp); if (cur){ ctl.target.set(0,cur.cy,0); const d=cur.size*2.4; cam.position.set(d*0.25,cur.cy+d*0.25,d); } bKey=''; }
+      else scene.background=new THREE.Color(0x3a332d);
+    },
+    mode(on){ if (appMode!=='lamp') return; obj.material=on?glow:day; ins.material=on?glow:white; scene.background=new THREE.Color(on?0x0d0a08:0x3a332d); }
   };
   view.mode(lamp);
   if (mesh){ view.show(mesh,true); lastForm=$('form').value; }
+  view.setMode(appMode); if (appMode==='blocks') bSchedule();
   $('status').textContent=tr(mesh?'Ready':'Check settings');
   renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
 }).catch(()=>{ $('status').textContent=tr('3D preview could not load; STL export still works.'); });
