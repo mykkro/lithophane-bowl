@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lithophane bowl generator</title>
-<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, saved presets and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
+<meta name="claude:search" content="A generator for lithophane lamps: a round bowl, cylinder, tapered cup, vase or flat picture frame with a photo set into the wall. Upload a portrait, adjust contrast, placement, shape and wall thickness, and see a 3D WebGL preview in daylight or lit from behind. Light-correct tone mapping, a printable calibration strip, a two-part option (coloured body with a window plus a white picture insert), saved presets and a printing guide are included. Exports a watertight STL for 3D printing. Similar to lithophane makers and moon-lamp generators.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -119,13 +119,23 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <div class="row"><label for="shape">Outline</label><select id="shape"><option value="ellipse">Oval vignette</option><option value="rect">Rectangle</option></select></div>
 <div id="gPlace"></div></fieldset>
 <fieldset><legend>Wall thickness</legend>
-<div class="row"><label for="side">Relief on</label><select id="side"><option value="out">Outside / front (embossed)</option><option value="in">Inside / back (smooth face)</option></select></div>
+<div class="row" id="sideRow"><label for="side">Relief on</label><select id="side"><option value="out">Outside / front (embossed)</option><option value="in">Inside / back (smooth face)</option></select></div>
 <div class="row"><label for="tone">Tone mapping</label><select id="tone"><option value="light">Light-correct (recommended)</option><option value="linear">Linear</option></select></div>
 <div id="gThick"></div>
 <button class="btn ghost" id="strip" type="button">Download calibration strip</button>
 <p class="note">Print it once per filament to find your thinnest and thickest values. See <a href="#guide">the printing guide</a>.</p></fieldset>
+<fieldset><legend>Two-part print</legend>
+<div class="chk"><label><input type="checkbox" id="two"> Body with a window + white picture insert</label></div>
+<div id="twoOpts" hidden>
+<p class="note">Print the body in any coloured PLA and the insert in white PLA. The insert sits on the outside of the window and is glued on; its picture relief is on the back.</p>
+<div id="gTwo"></div>
+<div class="row"><label for="bodyCol">Body colour</label><input type="color" id="bodyCol" value="#2f5d7c"></div>
+<div class="chk"><label><input type="checkbox" id="explode" checked> Show the insert pulled out</label></div>
+</div>
+</fieldset>
 <fieldset><legend>Export</legend><div id="gMesh"></div>
 <button class="btn primary" id="dl">Download STL</button>
+<button class="btn primary" id="dl2" hidden style="margin-top:8px">Download insert STL</button>
 <p id="warn" role="status"></p>
 <p id="stats"></p>
 </fieldset>
@@ -168,6 +178,14 @@ input[type=text]{font:16px Figtree,sans-serif;background:var(--bg);color:var(--i
 <li><b>On the bowl,</b> keep the picture near the widest part (Height near 0). Near the rim and base the wall leans and the picture shows layer steps.</li>
 <li><b>On a vase,</b> put the picture on the belly, where the curve is gentle.</li>
 <li><b>Keep Plain wall thicker than Thickest</b> (3.6 vs 3.2 mm by default) so the surroundings stay darker than the darkest part of the face and the picture reads as a glowing window.</li>
+</ul></section>
+<section><h3>Two-part print</h3><ul>
+<li><b>Body</b> in any coloured PLA, <b>insert</b> in plain white PLA. The body's plain wall stays dark, so only the picture glows.</li>
+<li><b>Print both standing up</b>, as exported. The insert has the same overhangs as the body wall; give it a 5–8 mm brim along its lower edge.</li>
+<li><b>Check the fit</b>: the locating rim on the back drops into the window with the fit clearance on each side (0.25 mm default). If it is tight, raise it to 0.35–0.4 mm.</li>
+<li><b>Glue it on from outside</b> with a thin bead of glue on the lip only (super glue gel or clear contact adhesive), never over the picture area.</li>
+<li><b>The window is rectangular</b> and follows the curve of the shape. With the oval outline the picture fades to dark inside it.</li>
+<li><b>Smaller picture, easier print</b>: on a bowl or vase a narrower picture (Width 50–70°) gives a flatter, easier insert.</li>
 </ul></section>
 <section><h3>Photo</h3><ul>
 <li><b>Crop tight on the face</b> with Zoom and Pan; aim for a face 60–80 mm tall on the print.</li>
@@ -226,6 +244,10 @@ const GROUPS = {
     ['tmax','Thickest',1.5,6,0.1,3.2],
     ['tbase','Plain wall',1,6,0.1,3.6],
     ['kmat','Material k',0.5,3,0.05,1.2]],
+  gTwo: [
+    ['lipW','Insert lip',2,8,0.5,4],
+    ['lipT','Lip thickness',0.8,3,0.1,1.6],
+    ['clr','Fit clearance',0.1,0.6,0.05,0.25]],
   gMesh: [['res','Detail (mm)',0.2,1.5,0.05,0.6]]
 };
 $('forms').innerHTML = FORMS.map(([id,l,svg]) => `<button type="button" data-v="${id}" aria-pressed="${id==='sphere'}"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>${l}</button>`).join('');
@@ -239,7 +261,9 @@ const applyForm = () => {
   const f = $('form').value;
   for (const b of $('forms').children) b.setAttribute('aria-pressed', b.dataset.v===f);
   for (const r of document.querySelectorAll('.row[data-f]')) r.hidden = !r.dataset.f.split(' ').includes(f);
-  $('dl').textContent = 'Download STL';
+  const two=$('two').checked;
+  $('twoOpts').hidden=!two; $('dl2').hidden=!two; $('sideRow').hidden=two;
+  $('dl').textContent = two ? 'Download body STL' : 'Download STL';
 };
 $('forms').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -385,13 +409,72 @@ function resample(c,n){
   return {pts:out,len:tot};
 }
 
+/* ---------- generic thick shell on a grid ---------- */
+// Two grid surfaces: side 0 = outer/front, side 1 = inner/back. Rows run downward, columns
+// sideways (wrapping round for revolved shapes). Cells for which removed() is true are cut
+// out; every edge between a kept cell and a cut (or missing) cell gets a wall, so the
+// result is always closed. skipBottom leaves the last row open for a floor added by extra().
+function shell(nR,nC,wrap,P,removed,extraV,extra,skipBottom){
+  const nV=2*nR*nC+(extraV||0), pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
+  const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
+  for (let s=0;s<2;s++) for (let i=0;i<nR;i++) for (let j=0;j<nC;j++){ const q=P(s,i,j); put(q[0],q[1],q[2],q[3]); }
+  const nCC=wrap?nC:nC-1, wj=j=>((j%nC)+nC)%nC;
+  const O=(i,j)=>i*nC+(wrap?wj(j):j), I=(i,j)=>nR*nC+O(i,j);
+  const gone=(i,j)=>{ if (i<0||i>=nR-1) return true; if (wrap) j=wj(j); else if (j<0||j>=nCC) return true; return removed?removed(i,j):false; };
+  const idx=[], tri=(a,b,c)=>{idx.push(a,b,c);};
+  for (let i=0;i<nR-1;i++) for (let j=0;j<nCC;j++){
+    if (gone(i,j)) continue;
+    const a=O(i,j),b=O(i+1,j),c=O(i,j+1),d=O(i+1,j+1), e=I(i,j),f=I(i+1,j),g=I(i,j+1),h=I(i+1,j+1);
+    tri(a,b,c); tri(c,b,d); tri(e,g,f); tri(g,h,f);
+    if (gone(i,j-1)){ tri(a,e,b); tri(b,e,f); }
+    if (gone(i,j+1)){ tri(c,d,g); tri(d,h,g); }
+    if (gone(i-1,j)){ tri(a,c,e); tri(c,g,e); }
+    if (gone(i+1,j) && !(skipBottom && i+1===nR-1)){ tri(b,f,d); tri(d,f,h); }
+  }
+  if (extra) extra(put,tri,O,I);
+  return {pos,th,idx:Uint32Array.from(idx),nTri:idx.length/3};
+}
+// Flat slab, front follows the thickness map, back flat (or the reverse when out is false).
+function plate(w,h,res,Tf,out,F){
+  const nx=Math.max(8,Math.round(w/res)+1), nz=Math.max(8,Math.round(h/res)+1);
+  return shell(nz,nx,false,(s,i,j)=>{
+    const x=-w/2+w*j/(nx-1), z=h-h*i/(nz-1), t=Tf(x,z);
+    return [x, s ? (out?0:-F+t) : (out?-t:-F), z, t];
+  });
+}
+
+/* ---------- two-part insert ---------- */
+// A medallion that sits on the outside of the body's window. Depth d is measured inward
+// from the body's outer surface along its normal (negative = in front of it). The front is
+// smooth; the back carries the picture inside the window, rests on the body around it (the
+// lip), and has a locating rim that drops into the window.
+const OPAQUE=9; // preview thickness for the body, printed in coloured filament
+function buildInsert(o){
+  const g=0.1, f=-(g+o.lipT), sc=o.scale((o.S0+o.S1)/2);
+  const A0=o.a0-o.lipW/sc, A1=o.a1+o.lipW/sc, Q0=o.S0-o.lipW, Q1=o.S1+o.lipW;
+  const nC=Math.max(8,Math.round((A1-A0)*sc/o.res)+1), nR=Math.max(8,Math.round((Q1-Q0)/o.res)+1);
+  const dA=(A1-A0)/(nC-1), dS=(Q1-Q0)/(nR-1), inset=o.clr+Math.max(dS,dA*sc)*1.05;
+  const key=Math.min(1.5,o.wall-0.5);
+  return shell(nR,nC,false,(s,i,j)=>{
+    const S=Q0+dS*i, a=A0+dA*j, r=o.scale(S);
+    const edge=Math.min((a-o.a0)*r,(o.a1-a)*r,S-o.S0,o.S1-S)-inset;
+    let b=-g;
+    if (edge>=0){
+      b=f+o.pic((a-o.a0)/(o.a1-o.a0),(S-o.S0)/(o.S1-o.S0));
+      if (edge<1.5) b=Math.max(b,key);
+    }
+    const q=o.pt(a,S,s?b:f);
+    return [q[0],q[1],q[2],edge>=0?b-f:OPAQUE]; // the lip sits over the opaque body
+  });
+}
+
 /* ---------- revolved solid (bowl, cylinder, cup, vase) ---------- */
 function buildRevolved(p){
-  const warn=[], tb=p.tbase, T=thickFn(p);
+  const warn=[], tb=p.tbase, T=thickFn(p), two=p.two;
   const pr=profile(p,warn), H=pr.H, zf=p.floor;
   if (zf>=H-2) throw new Error('The floor is as tall as the whole shape.');
-  // sample the profile from above the rim to below the base, top to bottom
-  const N=900, bot=-12, raw=[];
+  // sample the profile from above the rim to below the base, top to bottom; S = distance along it
+  const N=1200, bot=-12, raw=[];
   for (let k=0;k<N;k++){ const z=pr.top+(bot-pr.top)*k/(N-1); raw.push({r:pr.r(z),z}); }
   let S=0;
   for (let k=0;k<N;k++){
@@ -401,107 +484,103 @@ function buildRevolved(p){
     raw[k].nr=-tz/l; raw[k].nz=tr/l; raw[k].S=S;
   }
   const outerC=clip(raw,H,0);
-  const innerRaw=raw.map(q=>({r:q.r-tb*q.nr,z:q.z-tb*q.nz,nr:q.nr,nz:q.nz,S:q.S}));
-  const innerC=clip(innerRaw,H,zf);
+  const innerC=clip(raw.map(q=>({r:q.r-tb*q.nr,z:q.z-tb*q.nz,nr:q.nr,nz:q.nz,S:q.S})),H,zf);
   if (!outerC||!innerC) throw new Error('The wall is too thick for this shape. Make it wider or the wall thinner.');
   if (innerC.some(q=>q.r<0.5)) throw new Error('The shape is too narrow for this wall thickness.');
-  const outerLen=resample(outerC,2).len;
-  const nR=Math.max(16,Math.round(outerLen/p.res)+1);
-  const O=resample(outerC,nR).pts, I=resample(innerC,nR).pts;
+  const at=(C,S)=>{ // point of a curve at profile distance S
+    let lo=0, hi=C.length-1;
+    if (S<=C[0].S) return C[0]; if (S>=C[hi].S) return C[hi];
+    while (hi-lo>1){ const m=(lo+hi)>>1; if (C[m].S<=S) lo=m; else hi=m; }
+    const q=lerpP(C[lo],C[hi],(S-C[lo].S)/((C[hi].S-C[lo].S)||1)), l=Math.hypot(q.nr,q.nz)||1;
+    q.nr/=l; q.nz/=l; return q;
+  };
+  const nR=Math.max(16,Math.round(resample(outerC,2).len/p.res)+1);
+  const O=resample(outerC,nR).pts;
   const rmax=Math.max(...O.map(q=>q.r));
   const nT=Math.max(48,Math.round(2*Math.PI*rmax/p.res));
+  const theta=j=>2*Math.PI*j/nT-Math.PI;
   const hole=p.hole/2, hasHole=hole>0;
-  if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error('The cable hole is wider than the floor.');
 
   // picture window, measured along the profile (S) and around (theta)
   const Sa=O[0].S, Sb=O[nR-1].S, mid=(Sa+Sb)/2, half=(Sb-Sa)/2*0.9, Sc=mid-p.vpos*half;
-  let rc=O[0].r, best=Infinity;
-  for (const q of O){ const d=Math.abs(q.S-Sc); if (d<best){ best=d; rc=q.r; } }
-  const W=p.width*Math.PI/180, Hs=W*rc*(lh/lw);
-  if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push('The picture is cut by the rim or base; lower the width or move it.');
-  if (p.width>=356) warn.push('The picture wraps all the way round.');
-  const thick=(th,S)=>{ let d=th+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return T(d/W+0.5,(S-Sc)/Hs+0.5); };
+  const rc=at(raw,Sc).r, W=p.width*Math.PI/180, Hs=W*rc*(lh/lw);
+  let win=null, removed=null;
+  if (two){
+    if (p.width>300) throw new Error('For a two-part print keep the picture narrower than 300°.');
+    const j0=Math.round((-W/2+Math.PI/2)/(2*Math.PI)*nT), j1=Math.round((W/2+Math.PI/2)/(2*Math.PI)*nT);
+    let i0=0,i1=0,b0=1e9,b1=1e9;
+    O.forEach((q,i)=>{ const d0=Math.abs(q.S-(Sc-Hs/2)), d1=Math.abs(q.S-(Sc+Hs/2)); if(d0<b0){b0=d0;i0=i;} if(d1<b1){b1=d1;i1=i;} });
+    win={a0:theta(j0),a1:theta(j1),S0:O[i0].S,S1:O[i1].S};
+    if (win.S0-p.lipW-1<Sa || win.S1+p.lipW+1>Sb) throw new Error('The window and its lip run into the rim or base. Make the picture smaller or move it.');
+    removed=(i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1;
+  } else if (Sc-Hs/2<Sa || Sc+Hs/2>Sb) warn.push('The picture is cut by the rim or base; lower the width or move it.');
+  if (!two && p.width>=356) warn.push('The picture wraps all the way round.');
 
-  const nV=2*nR*nT+(hasHole?2*nT:2);
-  const pos=new Float32Array(nV*3), th=new Float32Array(nV); let vi=0;
-  const put=(x,y,z,t)=>{pos[vi*3]=x;pos[vi*3+1]=y;pos[vi*3+2]=z;th[vi]=t;return vi++;};
-  const surf=(C,textured,sign)=>{
-    for (let i=0;i<nR;i++){ const c=C[i];
-      for (let j=0;j<nT;j++){
-        const t=2*Math.PI*j/nT-Math.PI, Tv=(i===0||i===nR-1)?tb:thick(t,c.S), d=textured?sign*(Tv-tb):0;
-        const r=c.r+d*c.nr, z=c.z+d*c.nz;
-        put(r*Math.cos(t),r*Math.sin(t),z,Tv);
-      }
+  // inner rows: matched to the outer rows by profile distance, so window walls run straight through
+  const Si0=innerC[0].S, Si1=innerC[innerC.length-1].S;
+  const knots = win ? [[Sa,Si0],[win.S0,win.S0],[win.S1,win.S1],[Sb,Si1]] : [[Sa,Si0],[Sb,Si1]];
+  if (win && (Si0>=win.S0 || Si1<=win.S1)) throw new Error('The window is too close to the rim or base.');
+  const mapS=s=>{ for (let k=0;k<knots.length-1;k++){ const [x0,y0]=knots[k],[x1,y1]=knots[k+1]; if (s<=x1||k===knots.length-2) return y0+(y1-y0)*(s-x0)/((x1-x0)||1); } };
+  const I=O.map(q=>at(innerC,mapS(q.S)));
+  if (hasHole && hole>=Math.min(O[nR-1].r,I[nR-1].r)-1) throw new Error('The cable hole is wider than the floor.');
+
+  const thick=(t,S)=>{ let d=t+Math.PI/2; if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return T(d/W+0.5,(S-Sc)/Hs+0.5); };
+  const body=shell(nR,nT,true,(s,i,j)=>{
+    const t=theta(j), c=s?I[i]:O[i];
+    let Tv=tb, d=0;
+    if (!two){
+      Tv=(i===0||i===nR-1)?tb:thick(t,c.S);
+      const textured = s===0 ? p.side==='out' : p.side==='in';
+      if (textured) d=(s?-1:1)*(Tv-tb);
     }
-  };
-  surf(O,p.side==='out',+1);
-  surf(I,p.side==='in',-1);
-  const Oi=(i,j)=>i*nT+(j%nT), Ii=(i,j)=>nR*nT+i*nT+(j%nT);
-  let cB,cT,rB,rT;
-  if (hasHole){
-    rB=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),0,zf);}
-    rT=vi; for(let j=0;j<nT;j++){const t=2*Math.PI*j/nT-Math.PI; put(hole*Math.cos(t),hole*Math.sin(t),zf,zf);}
-  } else { cB=put(0,0,0,zf); cT=put(0,0,zf,zf); }
-
-  const nTri=4*(nR-1)*nT+2*nT+(hasHole?6*nT:2*nT);
-  const idx=new Uint32Array(nTri*3); let k=0;
-  const tri=(a,b,c)=>{idx[k++]=a;idx[k++]=b;idx[k++]=c;};
-  for (let i=0;i<nR-1;i++) for (let j=0;j<nT;j++){
-    const a=Oi(i,j),b=Oi(i+1,j),c=Oi(i,j+1),d=Oi(i+1,j+1); tri(a,b,c); tri(c,b,d);
-    const e=Ii(i,j),f=Ii(i+1,j),g=Ii(i,j+1),h=Ii(i+1,j+1); tri(e,g,f); tri(g,h,f);
-  }
-  const L=nR-1;
-  for (let j=0;j<nT;j++){
-    const oj=Oi(0,j),oj1=Oi(0,j+1),ij=Ii(0,j),ij1=Ii(0,j+1);
-    tri(oj,oj1,ij); tri(oj1,ij1,ij);
-    const bj=Oi(L,j),bj1=Oi(L,j+1),fj=Ii(L,j),fj1=Ii(L,j+1);
+    const r=c.r+d*c.nr, z=c.z+d*c.nz;
+    return [r*Math.cos(t),r*Math.sin(t),z,two?OPAQUE:Tv];
+  }, removed, hasHole?2*nT:2, (put,tri,Oi,Ii)=>{
+    const L=nR-1, ft=two?OPAQUE:zf;
+    let cB,cT,rB,rT;
     if (hasHole){
-      const hb=rB+j,hb1=rB+(j+1)%nT,ht=rT+j,ht1=rT+(j+1)%nT;
-      tri(bj,hb,bj1); tri(bj1,hb,hb1);
-      tri(fj,fj1,ht); tri(fj1,ht1,ht);
-      tri(hb,ht,hb1); tri(hb1,ht,ht1);
-    } else { tri(bj,cB,bj1); tri(fj,fj1,cT); }
-  }
-  const relief=p.side==='out'?Math.max(0,p.tmax-tb):0;
-  return {pos,th,idx,nTri,warn,cy:H/2,size:Math.max(H,2*rmax),
+      rB=put(hole*Math.cos(theta(0)),hole*Math.sin(theta(0)),0,ft); for(let j=1;j<nT;j++) put(hole*Math.cos(theta(j)),hole*Math.sin(theta(j)),0,ft);
+      rT=put(hole*Math.cos(theta(0)),hole*Math.sin(theta(0)),zf,ft); for(let j=1;j<nT;j++) put(hole*Math.cos(theta(j)),hole*Math.sin(theta(j)),zf,ft);
+    } else { cB=put(0,0,0,ft); cT=put(0,0,zf,ft); }
+    for (let j=0;j<nT;j++){
+      const bj=Oi(L,j),bj1=Oi(L,j+1),fj=Ii(L,j),fj1=Ii(L,j+1);
+      if (hasHole){
+        const hb=rB+j,hb1=rB+(j+1)%nT,ht=rT+j,ht1=rT+(j+1)%nT;
+        tri(bj,hb,bj1); tri(bj1,hb,hb1); tri(fj,fj1,ht); tri(fj1,ht1,ht); tri(hb,ht,hb1); tri(hb1,ht,ht1);
+      } else { tri(bj,cB,bj1); tri(fj,fj1,cT); }
+    }
+  }, true);
+  const relief=!two&&p.side==='out'?Math.max(0,p.tmax-tb):0;
+  const out={...body,warn,cy:H/2,size:Math.max(H,2*rmax),
     label:`Ø ${(2*rmax+2*relief).toFixed(0)} × ${H.toFixed(0)} mm high · opening Ø ${(2*O[0].r).toFixed(0)}`};
+  if (two){
+    out.insert=buildInsert({...win,lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
+      scale:S=>at(raw,S).r,
+      pt:(a,S,d)=>{ const q=at(raw,S), r=q.r-d*q.nr; return [r*Math.cos(a),r*Math.sin(a),q.z-d*q.nz]; },
+      pic:T});
+    if (p.shape==='ellipse') warn.push('The window is rectangular; the oval outline fades the picture inside it.');
+  }
+  return out;
 }
 
-/* ---------- flat plate (frame and calibration strip) ---------- */
-// Front face follows the thickness map, back is flat (or the reverse when out is false).
-function plate(w,h,res,Tf,out,F){
-  const nx=Math.max(8,Math.round(w/res)+1), nz=Math.max(8,Math.round(h/res)+1);
-  const nV=2*nx*nz, pos=new Float32Array(nV*3), th=new Float32Array(nV), Tg=new Float32Array(nx*nz); let vi=0;
-  for (let i=0;i<nz;i++) for (let j=0;j<nx;j++) Tg[i*nx+j]=Tf(-w/2+w*j/(nx-1), h-h*i/(nz-1));
-  for (let back=0;back<2;back++) for (let i=0;i<nz;i++) for (let j=0;j<nx;j++){
-    const t=Tg[i*nx+j], y = back ? (out?0:-F+t) : (out?-t:-F);
-    pos[vi*3]=-w/2+w*j/(nx-1); pos[vi*3+1]=y; pos[vi*3+2]=h-h*i/(nz-1); th[vi++]=t;
-  }
-  const Fi=(i,j)=>i*nx+j, Bi=(i,j)=>nx*nz+i*nx+j, loop=[];
-  for (let j=0;j<nx-1;j++) loop.push([0,j]);
-  for (let i=0;i<nz-1;i++) loop.push([i,nx-1]);
-  for (let j=nx-1;j>0;j--) loop.push([nz-1,j]);
-  for (let i=nz-1;i>0;i--) loop.push([i,0]);
-  const nTri=4*(nx-1)*(nz-1)+2*loop.length, idx=new Uint32Array(nTri*3); let k=0;
-  const tri=(a,b,c)=>{idx[k++]=a;idx[k++]=b;idx[k++]=c;};
-  for (let i=0;i<nz-1;i++) for (let j=0;j<nx-1;j++){
-    const a=Fi(i,j),bb=Fi(i+1,j),c=Fi(i,j+1),d=Fi(i+1,j+1); tri(a,bb,c); tri(c,bb,d);
-    const e=Bi(i,j),f=Bi(i+1,j),g=Bi(i,j+1),hh=Bi(i+1,j+1); tri(e,g,f); tri(g,hh,f);
-  }
-  for (let n=0;n<loop.length;n++){
-    const [i0,j0]=loop[n], [i1,j1]=loop[(n+1)%loop.length];
-    const fp=Fi(i0,j0), fq=Fi(i1,j1), bp=Bi(i0,j0), bq=Bi(i1,j1);
-    tri(fp,fq,bp); tri(fq,bq,bp);
-  }
-  return {pos,th,idx,nTri};
-}
+/* ---------- flat picture frame ---------- */
 function buildFlat(p){
-  const warn=[], T=thickFn(p), F=Math.max(p.tbase,p.tmax);
+  const warn=[], T=thickFn(p), F=Math.max(p.tbase,p.tmax), two=p.two;
   const fw=p.fw, b=Math.min(p.border,fw/2-10), wi=fw-2*b, hi=wi*lh/lw, Hp=hi+2*b;
-  const m=plate(fw,Hp,p.res,(x,z)=>T((x+fw/2-b)/wi,(Hp-b-z)/hi),p.side==='out',F);
   if (b<p.border) warn.push('Border limited to the frame width.');
-  return {...m,warn,cy:Hp/2,size:Math.max(fw,Hp),
-    label:`${fw.toFixed(0)} × ${Hp.toFixed(0)} mm, ${F.toFixed(1)} mm thick · print it standing up`};
+  const lbl=t=>`${fw.toFixed(0)} × ${Hp.toFixed(0)} mm, ${t.toFixed(1)} mm thick · print it standing up`;
+  if (!two){
+    const m=plate(fw,Hp,p.res,(x,z)=>T((x+fw/2-b)/wi,(Hp-b-z)/hi),p.side==='out',F);
+    return {...m,warn,cy:Hp/2,size:Math.max(fw,Hp),label:lbl(F)};
+  }
+  if (b<p.lipW+2) throw new Error(`For a two-part frame the border must be at least ${(p.lipW+2).toFixed(1)} mm (insert lip + 2 mm).`);
+  const tb=p.tbase, nx=Math.max(8,Math.round(fw/p.res)+1), nz=Math.max(8,Math.round(Hp/p.res)+1);
+  const j0=Math.round(b/fw*(nx-1)), j1=nx-1-j0, i0=Math.round(b/Hp*(nz-1)), i1=nz-1-i0;
+  const X=j=>-fw/2+fw*j/(nx-1), Sz=i=>Hp*i/(nz-1);
+  const body=shell(nz,nx,false,(s,i,j)=>[X(j), s?tb:0, Hp-Sz(i), OPAQUE], (i,j)=>i>=i0&&i<i1&&j>=j0&&j<j1);
+  const insert=buildInsert({a0:X(j0),a1:X(j1),S0:Sz(i0),S1:Sz(i1),lipW:p.lipW,lipT:p.lipT,clr:p.clr,res:p.res,wall:tb,
+    scale:()=>1, pt:(a,S,d)=>[a,d,Hp-S], pic:T});
+  return {...body,insert,warn,cy:Hp/2,size:Math.max(fw,Hp),label:lbl(tb)};
 }
 // 18 steps from 0.6 to 4.0 mm (0.2 mm apart), thin end on the left, in a 4.6 mm frame.
 // Under the 1, 2, 3 and 4 mm steps the bottom border has 1–4 thin dots that glow as markers.
@@ -560,7 +639,7 @@ function stl(m){
 /* ---------- scheduling ---------- */
 function readParams(){
   const p={}; for (const l of Object.values(GROUPS)) for (const [id] of l) p[id]=num(id);
-  p.shape=$('shape').value; p.side=$('side').value; p.tone=$('tone').value; p.form=$('form').value; return p;
+  p.shape=$('shape').value; p.side=$('side').value; p.tone=$('tone').value; p.form=$('form').value; p.two=$('two').checked; return p;
 }
 let mesh=null, timer=0, view=null, lastForm='';
 function schedule(){ showVals(); clearTimeout(timer); $('status').textContent='Updating…'; timer=setTimeout(update,180); }
@@ -571,13 +650,21 @@ function update(){
   try {
     mesh = p.form==='flat' ? buildFlat(p) : buildRevolved(p);
     $('warn').textContent=mesh.warn.join(' ');
-    $('stats').textContent=`${mesh.nTri.toLocaleString()} triangles · STL about ${(mesh.nTri*50/1048576).toFixed(1)} MB · ${mesh.label}`;
-    $('dl').disabled=false;
+    const mb=n=>(n*50/1048576).toFixed(1);
+    $('stats').textContent = mesh.insert
+      ? `Body ${mesh.nTri.toLocaleString()} triangles (${mb(mesh.nTri)} MB) · insert ${mesh.insert.nTri.toLocaleString()} triangles (${mb(mesh.insert.nTri)} MB) · ${mesh.label}`
+      : `${mesh.nTri.toLocaleString()} triangles · STL about ${mb(mesh.nTri)} MB · ${mesh.label}`;
+    $('dl').disabled=false; $('dl2').disabled=!mesh.insert;
     if (view){ view.show(mesh, p.form!==lastForm); lastForm=p.form; }
     $('status').textContent=view?'Ready':'Loading 3D…';
-  } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('status').textContent='Check settings'; }
+  } catch(e) { mesh=null; $('warn').textContent=e.message; $('dl').disabled=true; $('dl2').disabled=true; $('status').textContent='Check settings'; }
 }
-document.querySelector('aside').addEventListener('input', e=>{ if (!['file','pFile','pname','preset','pPhoto'].includes(e.target.id)) schedule(); });
+document.querySelector('aside').addEventListener('input', e=>{
+  const id=e.target.id;
+  if (id==='two') applyForm();
+  if (id==='bodyCol'||id==='explode'){ view?.look(); return; }
+  if (!['file','pFile','pname','preset','pPhoto'].includes(id)) schedule();
+});
 
 /* ---------- download ---------- */
 let dlCap=null;
@@ -593,11 +680,12 @@ async function saveFile(name,blob,msg=$('warn')){
   }
 }
 const saveStl=(m,name)=>saveFile(name,new Blob([stl(m)],{type:'model/stl'}));
-$('dl').addEventListener('click', ()=>{ if (mesh) saveStl(mesh,`lithophane-${$('form').value}.stl`); });
+$('dl').addEventListener('click', ()=>{ if (mesh) saveStl(mesh,`lithophane-${$('form').value}${mesh.insert?'-body':''}.stl`); });
+$('dl2').addEventListener('click', ()=>{ if (mesh?.insert) saveStl(mesh.insert,`lithophane-${$('form').value}-insert.stl`); });
 $('strip').addEventListener('click', ()=>saveStl(buildStrip(),'lithophane-calibration-strip.stl'));
 
 /* ---------- presets ---------- */
-const CHOICES=['form','shape','side','tone','auto','invert'];
+const CHOICES=['form','shape','side','tone','auto','invert','two','bodyCol'];
 const SETTINGS=[...Object.values(GROUPS).flat().map(r=>r[0]), ...CHOICES];
 const getVal=id=>{const e=$(id); return e.type==='checkbox'?e.checked:e.type==='range'?parseFloat(e.value):e.value;};
 const snapshot=()=>Object.fromEntries(SETTINGS.map(id=>[id,getVal(id)]));
@@ -626,7 +714,7 @@ function applySettings(vals){
     const e=$(id), v=vals[id];
     if (e.type==='checkbox') e.checked=!!v; else e.value=v;
   }
-  applyForm(); lastForm=''; schedule();
+  applyForm(); view?.look(); lastForm=''; schedule();
 }
 function loadPhoto(url){
   return new Promise(res=>{ const img=new Image(); img.onload=()=>{
@@ -707,24 +795,34 @@ import('three').then(async THREE=>{
   const glow=new THREE.ShaderMaterial({uniforms:{k:{value:1.4},tmin:{value:0.8}},
     vertexShader:`attribute float thick;varying float vT;varying vec3 vN;varying vec3 vV;void main(){vT=thick;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
     fragmentShader:`uniform float k;uniform float tmin;varying float vT;varying vec3 vN;varying vec3 vV;void main(){float tr=exp(-k*max(vT-tmin,0.));float f=abs(dot(normalize(vN),normalize(vV)));vec3 c=vec3(1.,.72,.42)*(.03+1.1*tr)*(.55+.45*f);gl_FragColor=vec4(pow(min(c,vec3(1.)),vec3(1./2.2)),1.);}`});
-  let geo=new THREE.BufferGeometry();
-  const obj=new THREE.Mesh(geo,glow);
-  obj.rotation.x=-Math.PI/2; scene.add(obj);
+  const white=new THREE.MeshStandardMaterial({color:0xefe9df,roughness:0.55,metalness:0});
+  const toGeo=m=>{ const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));
+    g.setAttribute('thick',new THREE.BufferAttribute(m.th,1));
+    g.setIndex(new THREE.BufferAttribute(m.idx,1));
+    g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
+  const obj=new THREE.Mesh(new THREE.BufferGeometry(),glow), ins=new THREE.Mesh(new THREE.BufferGeometry(),glow);
+  for (const o of [obj,ins]){ o.rotation.x=-Math.PI/2; scene.add(o); }
+  let cur=null;
   const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
   const ro=new ResizeObserver(size); ro.observe(stage); size();
   view={
     show(m,refit){
-      const g=new THREE.BufferGeometry();
-      g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));
-      g.setAttribute('thick',new THREE.BufferAttribute(m.th,1));
-      g.setIndex(new THREE.BufferAttribute(m.idx,1));
-      g.computeVertexNormals(); g.computeBoundingSphere();
-      obj.geometry=g; geo.dispose(); geo=g;
+      cur=m;
+      obj.geometry.dispose(); obj.geometry=toGeo(m);
+      ins.geometry.dispose(); ins.geometry=m.insert?toGeo(m.insert):new THREE.BufferGeometry();
+      view.look();
       glow.uniforms.tmin.value=Math.min(num('tmin'),num('tmax')-0.1); glow.uniforms.k.value=num('kmat');
       ctl.target.set(0,m.cy,0);
       if (refit){ const d=m.size*2.4; cam.position.set(d*0.25,m.cy+d*0.25,d); }
     },
-    mode(on){ obj.material=on?glow:day; scene.background=new THREE.Color(on?0x0d0a08:0x3a332d); }
+    look(){
+      const two=!!cur?.insert;
+      day.color.set(two?$('bodyCol').value:0xefe9df);
+      ins.visible=two;
+      ins.position.z = two&&$('explode').checked ? cur.size*0.12 : 0;
+    },
+    mode(on){ obj.material=on?glow:day; ins.material=on?glow:white; scene.background=new THREE.Color(on?0x0d0a08:0x3a332d); }
   };
   view.mode(lamp);
   if (mesh){ view.show(mesh,true); lastForm=$('form').value; }
